@@ -89,8 +89,15 @@ const CONFIG = {
   respawnDelay: 0.8,       // pause before John reappears at his flag
 
   // ---- Ground types ----
-  honeySpeed: 0.45,        // walking speed multiplier on sticky honey
+  honeySpeed: 0.45,        // walking speed multiplier on sticky honey (and swamp mud)
   honeyJump: 0.7,          // jump strength multiplier when jumping off honey
+  iceGrip: 0.18,           // how much grip John has on ice (1 = normal ground, lower = more slippery)
+  springSpeed: 520,        // how hard a spring throws John up (a normal jump is jumpSpeed)
+  conveyorSpeed: 55,       // how fast factory belts carry John and enemies
+
+  // ---- Coins: dropped by every enemy John defeats, spent on skins ----
+  coins: { wasp: 2, beetle: 3, stinger: 3, hopper: 3, armoured: 8, roller: 5, hornet: 5, ironArmour: 50, fireWolf: 100 },
+  coinMagnet: 0.35,        // coins bounce out for this long, then fly to John on their own
 
   // ---- Enemies ----
   wasp:     { health: 10, flyRange: 44, flySpeed: 0.9, waveHeight: 14 },
@@ -98,6 +105,8 @@ const CONFIG = {
   stinger:  { health: 10, fireEvery: 2.6, aimTime: 0.5, sight: 160, shotSpeed: 70 },
   hopper:   { health: 10, sight: 104, crouchTime: 0.5, leapSpeed: 290, leapForward: 95, restTime: 1.4 },
   armoured: { health: 40, walkSpeed: 22, chargeSpeed: 95, sight: 90, snortTime: 0.6, chargeTime: 1.3, restTime: 1.3 },
+  roller:   { health: 20, rollSpeed: 70, curlTime: 0.4 },                               // horned roller: curls up and rolls, bouncing off walls
+  hornet:   { health: 15, sight: 120, aimTime: 0.7, diveSpeed: 190, riseSpeed: 60, restTime: 1.2 },   // diving hornet: hovers, then dives at John
 
   // ---- Traps ----
   fallingRock: { triggerDistance: 26, shakeTime: 0.5, respawnTime: 2.5 },
@@ -105,6 +114,7 @@ const CONFIG = {
   lightning:   { idleTime: 1.7, warnTime: 0.8, strikeTime: 0.3 },
   crumble:     { shakeTime: 0.6, goneTime: 3.0 },                          // time standing before it falls, time before it returns
   mover:       { range: 5, period: 5, verticalRange: 4, verticalPeriod: 4 }, // ranges in tiles, period = time for a full trip there and back
+  crusher:     { upTime: 1.6, warnTime: 0.7, downTime: 0.6, slamSpeed: 420, riseSpeed: 60 },   // factory crushers: shake, slam down, rise slowly
 
   // ---- Boss: Iron Armour ----
   boss: {
@@ -123,18 +133,53 @@ const CONFIG = {
     grabReach: 8,          // tiles left or right of him that he can reach up to
     offBalanceTime: 2.2,   // free-hit time after a missed grab
   },
+
+  // ---- Boss: the Fire Wolf (level 10). 20% stronger than Iron Armour, just as fair ----
+  fireWolf: {
+    health: 180,           // Iron Armour's 150 x 1.2
+    damage: 12,            // every Fire Wolf attack (Iron Armour's 10 x 1.2)
+    warningTime: 0.9,      // wind-up before every attack (never below minWarning)
+    minWarning: 0.7,       // warnings are never shorter than this, even when he is angry
+    restAfterAttack: 1.5,  // free-hit pause after every attack (his flames die down)
+    idleTime: 0.9,         // short pause before he picks his next attack
+    angrySpeed: 1.15,      // below half health his flames turn blue and he gets this much faster
+    dashSpeed: 260,        // Flame Dash: how fast he runs across the arena
+    pounceTime: 0.9,       // Pounce: time in the air before he lands where John was
+    waveSpeed: 150,        // speed of the fire waves from a pounce landing
+    meteors: 4,            // Meteor Howl: how many fire rocks fall (one aimed at John)
+    meteorFall: 0.6,       // how long a meteor takes to fall after the warning
+    pups: 2,               // Ember Pups: little fire pups that run at John
+    pupSpeed: 95,
+    sprayShots: 3,         // Sky Spray: fireballs he spits up when John flies too high
+    spraySpeed: 150,
+    sprayCooldown: 6,      // time before he can spray again (never below 5)
+    highLine: 4.5,         // tiles above the arena floor that count as "too high"
+    tiredTime: 2.2,        // free-hit time after a Sky Spray (he is out of breath)
+  },
+
+  // ---- Skins: bought with coins. Each one has a power (L or V, or the POWER button) ----
+  skins: {
+    speedy:  { cost: 25,  recharge: 14, time: 6, runBoost: 1.5 },         // Super Speed: runs 50% faster for 6 s
+    ninja:   { cost: 50,  recharge: 4, time: 0.28, speed: 380 },          // Shadow Dash: zips forward, can't be hurt while dashing
+    frost:   { cost: 90,  recharge: 12, time: 5, range: 150, bossDamage: 10 },   // Ice Blast: freezes enemies near John for 5 s
+    knight:  { cost: 140, recharge: 18, time: 5 },                         // Shield Bubble: no damage at all for 5 s
+    thunder: { cost: 200, recharge: 16, damage: 20, bossDamage: 15 },      // Thunder Strike: lightning hits every enemy on screen
+    golden:  { cost: 300, recharge: 28, time: 6, runBoost: 1.3, bossDamage: 5 },     // Star Power: can't be hurt, and touching enemies defeats them
+  },
 };
 
 // =====================================================================
 //  LEVELS: each level is a name, a look (theme), hints and a map.
 //  Map key:
 //   #  ground          =  fortress wall     -  thin ledge (jump up through it)
-//   h  sticky honey    L  lava              C  crumbling rock
+//   h  sticky honey    L  lava (icy water, goo or molten metal in some levels)    C  crumbling rock
+//   i  slippery ice    T  spring            <  >  conveyor belt (carries John left or right)
 //   ^  floor spikes    v  ceiling spikes    M  moving platform (sideways)   V  moving platform (up and down)
-//   J  fire jet        Z  lightning         R  falling rock
+//   J  fire jet        Z  lightning         R  falling rock (icicle in Frozen Peaks)   P  crusher
 //   F  red flag        S  start             D  cave doorway (exit)
-//   B  boss            G  boss gate
+//   B  boss (the level's "boss" says which)  G  boss gate
 //   w  alien wasp      b  horned beetle     s  stinger wasp   o  horned hopper   a  armoured beetle
+//   u  horned roller   x  diving hornet
 //   t  tree   k  dark rock   g  grass tuft   c  crystals   (decorations)
 //  Hints show at the top while John is near map column x.
 // =====================================================================
@@ -251,7 +296,7 @@ const LEVELS = [
     ],
   },
   {
-    name: 'Storm Fortress', theme: 'fortress',
+    name: 'Storm Fortress', theme: 'fortress', boss: 'ironArmour',
     hints: [
       { x: 0, text: 'Storm Fortress! Lightning flickers before it strikes.' },
       { x: 176, text: 'Iron Armour waits ahead. Touch the flag first!' },
@@ -276,6 +321,146 @@ const LEVELS = [
       "=========================================               =========================                                        ======================================               ==================================================",
     ],
   },
+  // ---- Levels 6 to 10 open after beating Iron Armour ----
+  {
+    name: 'Frozen Peaks', theme: 'ice',
+    hints: [
+      { x: 0, text: 'Frozen Peaks! Ice is slippery: you keep sliding when you let go.' },
+      { x: 24, text: 'Horned rollers bounce off walls. Punch them while they are dizzy!' },
+      { x: 40, text: 'Icy water sends you back to your last flag. Jump over it!' },
+      { x: 54, text: 'Icicles drop when you walk under them!' },
+      { x: 122, text: 'This cliff is too tall to fly over. Go through the tunnel!' },
+    ],
+    map: [
+      "                                                       ######################                                                      ############                                                                     ",
+      "                                                       ######################                                                      ############                                                                     ",
+      "                                                       ######################                                                      ############                                                                     ",
+      "                                                       ######################                                                      ############                                                                     ",
+      "                                                       ######################                                                      ############                                                                     ",
+      "                                                       ######################                                 w                    ############                                                                     ",
+      "                              w                        ######################               w                                      ############                       s                                             ",
+      "                                                       ######################                                                      ############                                             w                       ",
+      "                                                           R    R    R   R                                                         ############             o                                                       ",
+      "                                                                                                                                   ############           iiiiii                                                    ",
+      "                                                                                                     ---                                                  iiiiii                                                    ",
+      "                                                                                 ---   M                          ---                               iiiiiiiiiiiiiiii                                                ",
+      "  S   k       t    g                u                F             b                                       V                F             u      k  iiiiiiiiiiiiiiii   ^^^  o    F                       t    D     ",
+      "#########################iiiiiiiiiiiiiiiiiiii       #########################                                              ########################################################CCCCCCCCCCCCCCCCCCC##############",
+      "#############################################LLLLLLL#########################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL########################################################LLLLLLLLLLLLLLLLLLL##############",
+      "#############################################LLLLLLL#########################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL########################################################LLLLLLLLLLLLLLLLLLL##############",
+      "#############################################LLLLLLL#########################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL########################################################LLLLLLLLLLLLLLLLLLL##############",
+    ],
+  },
+  {
+    name: 'Sky Islands', theme: 'sky',
+    hints: [
+      { x: 0, text: 'Sky Islands! Do not fall off the clouds.' },
+      { x: 16, text: 'Diving hornets aim, then swoop down. Step aside, then punch them!' },
+      { x: 33, text: 'Bounce on the red spring to reach the high cloud!' },
+      { x: 55, text: 'Crumbling clouds fall soon after you land. Keep moving!' },
+    ],
+    map: [
+      "                                                                                                                                                        ###########################                                           ",
+      "                                                                                                                                                        ###########################                                           ",
+      "                                                                  w                                                                                     ###########################                                           ",
+      "                                                                                                                s                                       ###########################                     w                     ",
+      "                                                                                                 x                                                      ###########################                                           ",
+      "                           x                 F      b                           o                                                                       ###########################                                           ",
+      "                                            #############CCCCCCCCCCCCCCCCCCC##########                                                                  ###########################                                           ",
+      "                                            #############                   ##########                                                                                                                                        ",
+      "                                                                                          M                                  ---                              x            x               CCCC                               ",
+      "                                                                                                     ---                             F   t   b     o                                             F         u     t     D      ",
+      "                                                                                                                                    ####################                                        ##############################",
+      "                       g                                                                                    V                       ####################                                        ##############################",
+      "  S      t          ############                                                                                                                                                                                              ",
+      "###############     ############     TTT                                                                                                                ########    ######    #####    TT                                     ",
+      "###############                      ###                                                                             TT                                 ########    ######    #####    ##                                     ",
+      "                                                                                                                                                                                                                              ",
+      "                                                                                                                                                                                                                              ",
+    ],
+  },
+  {
+    name: 'Spooky Swamp', theme: 'swamp',
+    hints: [
+      { x: 0, text: 'Spooky Swamp! Mud is sticky and green goo sends you back to your flag.' },
+      { x: 42, text: 'Thorny branches hang low. Small hops only!' },
+      { x: 62, text: 'Hop across the lily pads and floating logs.' },
+      { x: 144, text: 'The roots are too tall to fly over. Squeeze through the tunnel!' },
+    ],
+    map: [
+      "                                              #################                                                                                       #################                                                       ",
+      "                                              #################                                                                                       #################                                                       ",
+      "                                              #################                                                                                       #################                                                       ",
+      "                                              #################                                                                                       #################                                                       ",
+      "                                              #################         x                        x                                                    #################                                                       ",
+      "                               s              #################                                                                                       #################                                                       ",
+      "                                              #################                       w                                                 w             #################    s                 x                                ",
+      "                                              #################                                                                                       #################                                                       ",
+      "                                               vvvvvvvvvvvvvvv                                                                                        #################                                                       ",
+      "                                                                                                                                                      #################                                                       ",
+      "                                                                                                                                                      #################                                                       ",
+      "                                 M                                                                   ---                                                                                                                      ",
+      "  S     t               M                  F        o     o        --     --    M           V                   F   t         a            t                    u              b   F                       k      t    D      ",
+      "############hhhhhh####                    #####################                                                ########hhhhhhhhhhhhh####################hhhhhhhhhhhhh################CCCCCCCCCCCCCCCCC########################",
+      "######################LLLLLLLLLLLLLLLLLLLL#####################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL######################################################################LLLLLLLLLLLLLLLLL########################",
+      "######################LLLLLLLLLLLLLLLLLLLL#####################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL######################################################################LLLLLLLLLLLLLLLLL########################",
+      "######################LLLLLLLLLLLLLLLLLLLL#####################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL######################################################################LLLLLLLLLLLLLLLLL########################",
+    ],
+  },
+  {
+    name: 'Robot Factory', theme: 'factory',
+    hints: [
+      { x: 0, text: 'Robot Factory! Conveyor belts carry you along.' },
+      { x: 30, text: 'Crushers shake before they slam. Wait, then run underneath!' },
+      { x: 62, text: 'Zappers flicker before they zap. Molten metal sends you back to your flag.' },
+    ],
+    map: [
+      "########################################################################################################################################################################################################################################",
+      "########################################################################################################################################################################################################################################",
+      "                                   ############################          Z                 Z                Z                                               #############################                Z         Z     Z              ",
+      "                                   ############################                                                                                             #############################                                               ",
+      "                                   ############################                                                                                             #############################                                               ",
+      "                                   ############################                         s                                                                   #############################                                               ",
+      "                                   ############################                                                                                             #############################                  x                            ",
+      "                                   ############################                                                                                             #############################                     ###                       ",
+      "                                   ############################                                                                                             #############################                     ###                       ",
+      "                                       P     P     P     P                                      ---                                                             P     P     P     P                 ###       ###                       ",
+      "                                                                                    M                                                                                                               ###       ###                       ",
+      "                                                                  M                                   M                                                                                             ###       ###                       ",
+      "  S  k                    b     F               u                            V                                    F   t          a             u   k                                          F     ###       ###     o     a    D      ",
+      "########>>>>>>>>>>>>##<<<<<<<<<################################                                                  ########<<<<<<<<<<<<<<<<####################>>>>>>>>>>>>>>>>>>>>>>>>>>#################################################",
+      "###############################################################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL#######################################################################################################################",
+      "###############################################################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL#######################################################################################################################",
+      "###############################################################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL#######################################################################################################################",
+    ],
+  },
+  {
+    name: "Fire Wolf's Den", theme: 'ember', boss: 'fireWolf',
+    hints: [
+      { x: 0, text: 'Fire Wolf\'s Den! Fire jets, lava and crumbling rocks. Be brave!' },
+      { x: 73, text: 'Ember rocks drop from the low ceiling. Keep moving!' },
+      { x: 180, text: 'The Fire Wolf waits ahead. Touch the flag first!' },
+    ],
+    map: [
+      "                                                                              ###################################         ###################                                                     ######################################",
+      "                                                                              ###################################         ###################                                                     ######################################",
+      "                                                                              ###################################         ###################                                                     ######################################",
+      "                                                                              ###################################         ###################                                                     G                               ######",
+      "                                                                              ###################################         ###################                                                                                     ######",
+      "                                          x                x                  ###################################         ###################                            x                                                        ######",
+      "                                                                              ###################################         ###################  s                w                                                                 ######",
+      "                                                                              ###################################         ###################                                                                                     ######",
+      "                                                                              ###################################         ###################                                                                                     ######",
+      "                                                                                  R     R     R         R                 ###################                                                                                     ######",
+      "                                                                                                                                                                                                                                  ######",
+      "                                               CC    M                                                                                                                                                                            ######",
+      "  S   t    J     J    k       CC    M                           CC        F           J            Ja             F            J      u           o   c                              b    t  F                        B           ######",
+      "##########################                                               ################################################################################CCCCCCCCCCCCCCCCCCCCCCC########################################################",
+      "##########################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL################################################################################LLLLLLLLLLLLLLLLLLLLLLL########################################################",
+      "##########################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL################################################################################LLLLLLLLLLLLLLLLLLLLLLL########################################################",
+      "##########################LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL################################################################################LLLLLLLLLLLLLLLLLLLLLLL########################################################",
+    ],
+  },
 ];
 
 // =====================================================================
@@ -287,7 +472,35 @@ const THEMES = {
   hive:     { name: 'hive', sky: ['#1f2a0c', '#3d4c16'], dirt: '#8b5a24', dirtDark: '#6a4116', dirtLight: '#b07a32', top: '#78d23a', topLight: '#bff36a', topDark: '#3b8a1a', edge: '#3e2509', plank: ['#e2a21a', '#ffd45a', '#9a6608'], spike: ['#eeeef4', '#9a9aaa'], card: '#c98a16' },
   volcano:  { name: 'volcano', sky: ['#1e0909', '#55170c'], dirt: '#4b3b3b', dirtDark: '#322525', dirtLight: '#6b5252', top: '#ff8a2a', topLight: '#ffd166', topDark: '#b23b10', edge: '#1c1212', plank: ['#5a4040', '#7d5a5a', '#2e1f1f'], spike: ['#eeeef4', '#9a9aaa'], card: '#c4421a' },
   fortress: { name: 'fortress', sky: ['#141a28', '#2f3850'], dirt: '#6b7184', dirtDark: '#4d5263', dirtLight: '#8a91a7', top: '#a7afc6', topLight: '#d5dbea', topDark: '#5b6276', edge: '#262a36', plank: ['#7d8496', '#b4bccf', '#4a4f5e'], spike: ['#eeeef4', '#9a9aaa'], card: '#58607a', bricks: true },
+  ice:      { name: 'ice', sky: ['#7fb6e8', '#dcefff'], dirt: '#7b8fb0', dirtDark: '#5f7192', dirtLight: '#9fb2cf', top: '#ffffff', topLight: '#ffffff', topDark: '#b9d3ec', edge: '#3e4d6a', plank: ['#9fe3ff', '#e6f8ff', '#4aa8d8'], spike: ['#ffffff', '#8ccbee'], card: '#4f8fc8', liquid: ['#1d4f8a', '#3a86c8', '#bfe8ff', '#ffffff'] },
+  sky:      { name: 'sky', sky: ['#ff9ec7', '#ffe3a8'], dirt: '#e9f3ff', dirtDark: '#c7dcf2', dirtLight: '#ffffff', top: '#ffffff', topLight: '#ffffff', topDark: '#c2d8f0', edge: '#93b3d8', plank: ['#ff8ad8', '#ffd1f0', '#c04a9a'], spike: ['#fff6a0', '#d8a020'], card: '#e46aa8', clouds: true },
+  swamp:    { name: 'swamp', sky: ['#0e1a16', '#253b2a'], dirt: '#4a3d2a', dirtDark: '#33291b', dirtLight: '#66553a', top: '#5e8f3a', topLight: '#9ccf5a', topDark: '#33561f', edge: '#1a140c', plank: ['#6a4a2a', '#94693c', '#3e2a16'], spike: ['#c8d0b0', '#6a7350'], card: '#4e7a3a', liquid: ['#1f5a1a', '#4ec43a', '#b6ff6a', '#eaffc0'], mud: true },
+  factory:  { name: 'factory', sky: ['#1c1f26', '#3a3f4c'], dirt: '#5d636f', dirtDark: '#434852', dirtLight: '#7d8492', top: '#ffcf3a', topLight: '#fff09a', topDark: '#2a2a2a', edge: '#202329', plank: ['#8a919e', '#c3c9d4', '#50555f'], spike: ['#eeeef4', '#9a9aaa'], card: '#7a7f8c', bricks: true, liquid: ['#a8400a', '#ff8a1a', '#ffe14a', '#ffffff'] },
+  ember:    { name: 'ember', sky: ['#14060c', '#4a1222'], dirt: '#2c2433', dirtDark: '#1c1622', dirtLight: '#463a52', top: '#ff6a1a', topLight: '#ffc04a', topDark: '#8a2a10', edge: '#0e0a12', plank: ['#4a3a55', '#6e5a80', '#261c2e'], spike: ['#ffd0a0', '#c45a2a'], card: '#a02a3a' },
 };
+
+// =====================================================================
+//  SKINS: John's outfits. The more powerful the power, the more it costs
+//  (costs and power numbers are in CONFIG.skins). Colours are for drawJohn.
+// =====================================================================
+const SKINS = [
+  { id: 'john', name: 'John', power: null, about: 'The one and only John. No special power, but ten jumps, a punch and a fireball!',
+    hair: '#6b3a1c', hairD: '#4a2510', shirt: '#18181c', shirtL: '#3a3a44', jeans: '#2f62c0', jeansD: '#22488f', shoe: '#262626' },
+  { id: 'speedy', name: 'Speedy John', power: 'Super Speed', about: 'Super Speed: run 50% faster for 6 seconds.',
+    hair: '#6b3a1c', hairD: '#4a2510', shirt: '#e02a2a', shirtL: '#ffffff', jeans: '#f2f2f2', jeansD: '#c8c8d0', shoe: '#e02a2a', extra: 'cap', extraCol: '#ffffff' },
+  { id: 'ninja', name: 'Ninja John', power: 'Shadow Dash', about: 'Shadow Dash: zip forward. Nothing can hurt you while you dash.',
+    hair: '#1a1a24', hairD: '#0e0e14', shirt: '#26264a', shirtL: '#3c3c6e', jeans: '#26264a', jeansD: '#1a1a36', shoe: '#111118', extra: 'headband', extraCol: '#e8262e' },
+  { id: 'frost', name: 'Frost John', power: 'Ice Blast', about: 'Ice Blast: freeze every enemy near you for 5 seconds. Bosses get chilly too!',
+    hair: '#6b3a1c', hairD: '#4a2510', shirt: '#5fd6ff', shirtL: '#d2f6ff', jeans: '#2a4f8a', jeansD: '#1d3a66', shoe: '#ffffff', extra: 'hood', extraCol: '#ffffff' },
+  { id: 'knight', name: 'Knight John', power: 'Shield Bubble', about: 'Shield Bubble: nothing can hurt you for 5 seconds.',
+    hair: '#6b3a1c', hairD: '#4a2510', shirt: '#a7afc0', shirtL: '#e0e6f0', jeans: '#6f7787', jeansD: '#4a505e', shoe: '#3a3f4a', extra: 'helmet', extraCol: '#e8262e' },
+  { id: 'thunder', name: 'Thunder John', power: 'Thunder Strike', about: 'Thunder Strike: lightning hits every enemy on the screen.',
+    hair: '#ffe14a', hairD: '#d8a020', shirt: '#2a2a8a', shirtL: '#ffe14a', jeans: '#1d1d5a', jeansD: '#121240', shoe: '#ffe14a', extra: 'bolt', extraCol: '#ffe14a' },
+  { id: 'golden', name: 'Golden John', power: 'Star Power', about: 'Star Power: 6 seconds of sparkly speed. Nothing hurts you, and enemies you touch are defeated!',
+    hair: '#6b3a1c', hairD: '#4a2510', shirt: '#ffcf3a', shirtL: '#fff09a', jeans: '#d8a020', jeansD: '#a87a10', shoe: '#a87a10', extra: 'cape', extraCol: '#e8262e' },
+];
+const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
+const skinCost = (s) => (s.id === 'john' ? 0 : CONFIG.skins[s.id].cost);
 
 // =====================================================================
 //  Small helpers
@@ -307,7 +520,7 @@ function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width 
 // =====================================================================
 const Store = {
   key: 'johnsObby.v1',
-  data: { unlocked: 1, muted: false, beaten: false },
+  data: { unlocked: 1, muted: false, beaten: false, bosses: [], coins: 0, owned: ['john'], skin: 'john' },
   available: false,
   backend() { return window.localStorage; },
   load() {
@@ -316,9 +529,15 @@ const Store = {
       if (raw) {
         const d = JSON.parse(raw);
         if (d && typeof d === 'object') {
-          this.data.unlocked = clamp(Number(d.unlocked) || 1, 1, LEVELS.length);
-          this.data.muted = !!d.muted;
           this.data.beaten = !!d.beaten;
+          this.data.bosses = Array.isArray(d.bosses) ? d.bosses.filter((b) => typeof b === 'string') : [];
+          if (this.data.beaten && !this.data.bosses.includes('ironArmour')) this.data.bosses.push('ironArmour');   // saves from the 5-level game
+          // beating Iron Armour opens level 6
+          this.data.unlocked = clamp(Math.max(Number(d.unlocked) || 1, this.data.bosses.includes('ironArmour') ? 6 : 1), 1, LEVELS.length);
+          this.data.muted = !!d.muted;
+          this.data.coins = Math.max(0, Math.floor(Number(d.coins) || 0));
+          this.data.owned = ['john'].concat(Array.isArray(d.owned) ? d.owned.filter((id) => id !== 'john' && SKINS.some((s) => s.id === id)) : []);
+          this.data.skin = this.data.owned.includes(d.skin) ? d.skin : 'john';
         }
       }
       this.available = true;
@@ -328,6 +547,16 @@ const Store = {
     try { this.backend().setItem(this.key, JSON.stringify(this.data)); this.available = true; }
     catch (e) { this.available = false; }
   },
+  addCoins(n) { this.data.coins += n; this.save(); },
+  owns(id) { return this.data.owned.includes(id); },
+  // buying takes the coins and puts the skin on straight away
+  buy(id) {
+    const s = skinById(id), cost = skinCost(s);
+    if (this.owns(id) || this.data.coins < cost) return false;
+    this.data.coins -= cost; this.data.owned.push(id); this.data.skin = id; this.save();
+    return true;
+  },
+  wear(id) { if (!this.owns(id)) return false; this.data.skin = id; this.save(); return true; },
 };
 
 // =====================================================================
@@ -422,6 +651,25 @@ const SFX = {
     notes.forEach((f, i) => { s.tone(f, 0.3, 'square', 0.1, 0, times[i]); s.tone(f / 2, 0.3, 'triangle', 0.1, 0, times[i]); });
   },
   firework: (s) => { s.noise(0.5, 0.2, 2000, 'lowpass', 0, 200); },
+  coin: (s) => { s.tone(988, 0.06, 'square', 0.07); s.tone(1319, 0.12, 'square', 0.07, 0, 0.05); },
+  buy: (s) => [659, 784, 988, 1319].forEach((f, i) => s.tone(f, 0.12, 'square', 0.09, 0, i * 0.07)),
+  spring: (s) => s.tone(260, 0.22, 'sine', 0.14, 900),
+  crush: (s) => { s.noise(0.25, 0.35, 500); s.tone(70, 0.2, 'square', 0.12, 40); },
+  roll: (s) => s.noise(0.15, 0.1, 700, 'bandpass'),
+  dive: (s) => s.tone(900, 0.4, 'sawtooth', 0.06, 300),
+  freeze: (s) => { s.tone(1800, 0.5, 'sine', 0.1, 600); s.noise(0.4, 0.15, 6000, 'highpass'); },
+  speed: (s) => s.tone(300, 0.35, 'square', 0.08, 1200),
+  dash: (s) => s.noise(0.2, 0.25, 800, 'bandpass', 0, 3000),
+  shield: (s) => { s.tone(520, 0.4, 'triangle', 0.12, 780); s.tone(780, 0.4, 'sine', 0.06, 1040); },
+  thunder: (s) => { s.noise(0.7, 0.4, 2500, 'lowpass', 0, 150); s.tone(80, 0.5, 'sawtooth', 0.12, 40); },
+  star: (s) => [784, 988, 1175, 1568, 1175, 1568].forEach((f, i) => s.tone(f, 0.1, 'square', 0.07, 0, i * 0.06)),
+  powerReady: (s) => s.tone(880, 0.12, 'triangle', 0.08, 1320),
+  howl: (s) => { s.tone(330, 1.0, 'sawtooth', 0.09, 700); s.tone(335, 1.0, 'triangle', 0.08, 690); },
+  growl: (s) => { s.tone(90, 0.7, 'sawtooth', 0.14, 70); s.noise(0.7, 0.12, 300); },
+  sizzle: (s) => s.noise(0.5, 0.18, 3000, 'highpass'),
+  pounce: (s) => s.noise(0.4, 0.2, 400, 'bandpass', 0, 1200),
+  yip: (s) => s.tone(1100, 0.08, 'square', 0.06, 700),
+  thud: (s) => { s.noise(0.35, 0.35, 400); s.tone(60, 0.3, 'square', 0.14, 30); },
 };
 
 // =====================================================================
@@ -432,7 +680,7 @@ const Keys = { down: new Set(), pressed: new Set() };
 const ACTIONS = {
   left: ['ArrowLeft', 'KeyA', 'TouchLeft'], right: ['ArrowRight', 'KeyD', 'TouchRight'],
   up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  jump: ['Space', 'KeyW', 'ArrowUp', 'TouchJump'], punch: ['KeyJ', 'KeyX', 'TouchPunch'], fire: ['KeyK', 'KeyC', 'TouchFire'],
+  jump: ['Space', 'KeyW', 'ArrowUp', 'TouchJump'], punch: ['KeyJ', 'KeyX', 'TouchPunch'], fire: ['KeyK', 'KeyC', 'TouchFire'], power: ['KeyL', 'KeyV', 'TouchPower'],
   pause: ['KeyP', 'Escape'], confirm: ['Enter', 'Space', 'KeyJ'], mute: ['KeyM'],
 };
 const GAME_KEYS = new Set([].concat(...Object.values(ACTIONS)));
@@ -463,8 +711,10 @@ const TouchUI = {
   shown: false,        // the buttons are showing (hidden while the keyboard is being used)
   touches: new Map(),  // each finger on the screen -> { what: 'pad' | 'jump' | 'punch' | 'fire' | null, dir }
   pad: null, buttons: [],
-  codes: { left: 'TouchLeft', right: 'TouchRight', jump: 'TouchJump', punch: 'TouchPunch', fire: 'TouchFire' },
+  codes: { left: 'TouchLeft', right: 'TouchRight', jump: 'TouchJump', punch: 'TouchPunch', fire: 'TouchFire', power: 'TouchPower' },
   active() { return this.shown && game.state === 'playing' && !Screen.portrait; },
+  // the POWER button only shows when John wears a skin with a power
+  live() { const pw = !!(game.player && game.player.skin.power); return this.buttons.filter((b) => b.name !== 'power' || pw); },
   layout(W, H, safe) {
     const c = CONFIG.touch, bottom = H - safe.b - c.margin, left = safe.l + c.margin, right = W - safe.r - c.margin;
     this.pad = { x: left, y: bottom - c.moveSize, w: c.moveSize * 2 + c.gap, h: c.moveSize, size: c.moveSize };
@@ -472,16 +722,17 @@ const TouchUI = {
     const jr = c.jumpSize / 2, ar = c.attackSize / 2, d = jr + c.gap + ar;
     const jump = { name: 'jump', cx: right - jr, cy: bottom - jr, r: jr };
     const a = 115 * Math.PI / 180;   // the Fireball button sits up and to the left of Jump
-    this.buttons = [jump,
-      { name: 'punch', cx: jump.cx - d, cy: bottom - ar, r: ar },
-      { name: 'fire', cx: jump.cx + Math.cos(a) * d, cy: jump.cy - Math.sin(a) * d, r: ar }];
+    const punch = { name: 'punch', cx: jump.cx - d, cy: bottom - ar, r: ar };
+    this.buttons = [jump, punch,
+      { name: 'fire', cx: jump.cx + Math.cos(a) * d, cy: jump.cy - Math.sin(a) * d, r: ar },
+      { name: 'power', cx: punch.cx - ar * 2 - c.gap, cy: punch.cy, r: ar }];   // left of Punch
   },
   // what is under a finger at (x, y)? Fingers a little outside a button still count.
   hit(x, y) {
     const sl = CONFIG.touch.slop, P = this.pad;
     if (P && x > P.x - sl && x < P.x + P.w + sl && y > P.y - sl && y < P.y + P.h + sl) return 'pad';
     let best = null, bestD = Infinity;
-    for (const b of this.buttons) {
+    for (const b of this.live()) {
       const d = Math.hypot(x - b.cx, y - b.cy) - b.r;
       if (d < sl && d < bestD) { best = b.name; bestD = d; }
     }
@@ -544,10 +795,10 @@ const TouchUI = {
       const cx = x + ms / 2, cy = P.y + ms / 2, k = ms * 0.22, f = name === 'left' ? -1 : 1;
       ctx.moveTo(cx + f * k, cy); ctx.lineTo(cx - f * k * 0.8, cy - k); ctx.lineTo(cx - f * k * 0.8, cy + k); ctx.closePath(); ctx.fill();
     });
-    for (const b of this.buttons) {
+    for (const b of this.live()) {
       const on = this.held(b.name);
       ctx.globalAlpha = on ? c.pressedAlpha : c.idleAlpha;
-      const col = { jump: '#5fd6ff', punch: '#ffe14a', fire: '#ff8a2a' }[b.name];
+      const col = { jump: '#5fd6ff', punch: '#ffe14a', fire: '#ff8a2a', power: '#c58aff' }[b.name];
       ctx.beginPath(); ctx.arc(b.cx, b.cy, b.r, 0, Math.PI * 2);
       ctx.fillStyle = on ? 'rgba(255,255,255,0.35)' : 'rgba(10,16,32,0.7)'; ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.stroke();
@@ -570,6 +821,20 @@ const TouchUI = {
         blob(gx + 1.2 * u, gy - 2 * u, 2 * u, 1.2 * u, '#ff8a7a');                        // shine
         ctx.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) ctx.fillRect(gx + 6.5 * u, gy - 3 * u + i * 2.6 * u, 2.5 * u, 0.8 * u);   // pow lines
         txt(ctx, 'PUNCH', b.cx, b.cy + b.r * 0.5, 12, col, 'center');
+      } else if (b.name === 'power') {
+        // the skin's power: its icon, with the same recharge sweep as the fireball
+        const full = p.powerRecharge(), k = 1 - p.powerCd / full, ready = p.powerCd <= 0, busy = p.powerT > 0;
+        drawPowerIcon(ctx, p.skin.id, b.cx, b.cy - 5, b.r * 0.42, ready || busy);
+        if (!ready && !busy) {
+          ctx.beginPath(); ctx.moveTo(b.cx, b.cy); ctx.arc(b.cx, b.cy, b.r - 2, -Math.PI / 2 + k * Math.PI * 2, Math.PI * 1.5); ctx.closePath();
+          ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
+          ctx.beginPath(); ctx.arc(b.cx, b.cy, b.r + 4, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2);
+          ctx.lineWidth = 5; ctx.strokeStyle = col; ctx.stroke();
+          txt(ctx, `${Math.ceil(p.powerCd)}s`, b.cx, b.cy - 4, b.r * 0.5, '#ffffff', 'center');
+        } else if (ready && Math.floor(game.realTime * 3) % 2) {
+          ctx.beginPath(); ctx.arc(b.cx, b.cy, b.r + 4, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = '#e8d0ff'; ctx.stroke();
+        }
+        txt(ctx, 'POWER', b.cx, b.cy + b.r * 0.5, 12, col, 'center');
       } else {
         // fireball: the dark part sweeps away as it recharges
         const k = 1 - p.fireCd / CONFIG.fireballRecharge, ready = p.fireCd <= 0;
@@ -594,7 +859,7 @@ const TouchUI = {
 // =====================================================================
 //  Level loading
 // =====================================================================
-const SOLID = { '#': true, '=': true, 'h': true };
+const SOLID = { '#': true, '=': true, 'h': true, 'i': true, 'T': true, '<': true, '>': true };
 const DECOR = { t: true, k: true, g: true, c: true };
 function tileAt(L, tx, ty) {
   if (tx < 0 || tx >= L.w) return '#';
@@ -642,7 +907,7 @@ function parseLevel(index, opts = {}) {
   if (L.gate) {
     for (let y = L.gate.y; y < L.h && !isSolid(L, L.gate.x, y); y++) L.gateRows.push(y);
   }
-  if (L.bossTile) L.boss = new BOSS_TYPES.B(L.bossTile.x, L.bossTile.y, L);
+  if (L.bossTile) L.boss = new BOSS_TYPES[def.boss || 'ironArmour'](L.bossTile.x, L.bossTile.y, L);
   if (L.static) {
     // Reachability checks: moving platforms become ledges along their whole path.
     const c = CONFIG.mover;
@@ -671,23 +936,29 @@ function resolveX(b, L, ox) {
 }
 function physicsMove(b, L, dt) {
   if (b.ride) { b.x += b.ride.dx; b.y += b.ride.dy; }
+  if (b.conveyor) { const cx = b.x; b.x += b.conveyor * CONFIG.conveyorSpeed * dt; resolveX(b, L, cx); }   // carried by a belt
   const ox = b.x;
   b.x += b.vx * dt;
   resolveX(b, L, ox);
   const prevBottom = b.y + b.h, oy = b.y;
   b.y += b.vy * dt;
-  b.onGround = false; b.onHoney = false; b.ride = null;
+  b.onGround = false; b.onHoney = false; b.onIce = false; b.onSpring = false; b.conveyor = 0; b.ride = null;
   const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - 0.01) / T);
   if (b.y >= oy) {
     const ty = Math.floor((b.y + b.h) / T);
+    let ice = 0, feet = 0;
     for (let tx = x0; tx <= x1; tx++) {
       if (isSolid(L, tx, ty) || (isOneWay(L, tx, ty) && prevBottom <= ty * T + 0.5)) {
-        b.y = ty * T - b.h; b.vy = 0; b.onGround = true;
+        b.y = ty * T - b.h; b.vy = 0; b.onGround = true; feet++;
         const c = tileAt(L, tx, ty);
         if (c === 'h') b.onHoney = true;
+        if (c === 'i') ice++;
+        if (c === 'T') b.onSpring = true;
+        if (c === '<') b.conveyor = -1; else if (c === '>') b.conveyor = 1;
         if (c === 'C' && !L.static) touchCrumble(L, tx, ty);
       }
     }
+    b.onIce = feet > 0 && ice === feet;   // only slippery when both feet are on ice
     if (!b.onGround) {
       for (const pf of L.platforms) {
         if (b.x + b.w > pf.x && b.x < pf.x + pf.w && prevBottom <= pf.y - pf.dy + 1 && b.y + b.h >= pf.y) {
@@ -703,10 +974,11 @@ function physicsMove(b, L, dt) {
 // John's movement for one step. c = { dir, jumpPressed, jumpHeld }
 function moveBody(p, c, L, dt) {
   const honey = p.onGround && p.onHoney;
-  const target = c.dir * CONFIG.runSpeed * (honey ? CONFIG.honeySpeed : 1);
+  const target = c.dir * CONFIG.runSpeed * (honey ? CONFIG.honeySpeed : 1) * (c.speed || 1);
   if (p.knockT > 0) p.knockT -= dt;
   else {
-    const a = c.dir !== 0 ? (p.onGround ? CONFIG.groundAccel : CONFIG.airAccel) : (p.onGround ? CONFIG.groundFriction : CONFIG.airAccel * 0.6);
+    let a = c.dir !== 0 ? (p.onGround ? CONFIG.groundAccel : CONFIG.airAccel) : (p.onGround ? CONFIG.groundFriction : CONFIG.airAccel * 0.6);
+    if (p.onGround && p.onIce) a *= CONFIG.iceGrip;   // slippery: slow to start and slow to stop
     p.vx = approach(p.vx, target, a * dt);
   }
   if (c.dir) p.face = c.dir;
@@ -721,6 +993,8 @@ function moveBody(p, c, L, dt) {
   p.vy = Math.min(p.vy + CONFIG.gravity * dt, CONFIG.maxFallSpeed);
   physicsMove(p, L, dt);
   if (p.onGround) p.jumps = CONFIG.maxJumps;   // landing gives back all jumps
+  p.sprung = false;
+  if (p.onSpring) { p.vy = -CONFIG.springSpeed; p.onGround = false; p.cut = true; p.sprung = true; }   // boing!
 }
 // Spikes and lava that are part of the map.
 function tileHazard(p, L) {
@@ -756,25 +1030,49 @@ function nearCam(x) { return x > game.cam.x - 60 && x < game.cam.x + VW + 60; }
 //  John
 // =====================================================================
 class Player {
-  constructor(x, y) { this.w = 10; this.h = 22; this.fireCd = 0; this.reset(x, y); }
+  constructor(x, y, skinId) { this.w = 10; this.h = 22; this.fireCd = 0; this.skin = skinById(skinId); this.powerCd = 0; this.reset(x, y); }
   reset(x, y) {
-    Object.assign(this, { x, y, vx: 0, vy: 0, face: 1, onGround: false, onHoney: false, jumps: CONFIG.maxJumps, jumpBuf: 0,
+    Object.assign(this, { x, y, vx: 0, vy: 0, face: 1, onGround: false, onHoney: false, onIce: false, conveyor: 0, jumps: CONFIG.maxJumps, jumpBuf: 0,
       cut: true, ride: null, knockT: 0, hp: CONFIG.maxHealth, inv: 1.2, punchT: 0, punchCd: 0, punchHits: new Set(),
-      dead: false, deadT: 0, anim: 0, grabbed: false, jumped: false });
+      dead: false, deadT: 0, anim: 0, grabbed: false, jumped: false, powerT: 0, starHits: new Map() });
   }
   get cx() { return this.x + this.w / 2; }
+  // ---- skin powers ----
+  powerRecharge() { return this.skin.power ? CONFIG.skins[this.skin.id].recharge : 1; }
+  powerOn(id) { return this.powerT > 0 && this.skin.id === id; }
+  safe() { return this.powerOn('knight') || this.powerOn('golden') || this.powerOn('ninja'); }   // nothing can hurt him
+  speedBoost() { return this.powerOn('speedy') ? CONFIG.skins.speedy.runBoost : this.powerOn('golden') ? CONFIG.skins.golden.runBoost : 1; }
+  usePower() {
+    const sk = this.skin; if (!sk.power) return;
+    if (this.powerCd > 1e-9 || this.powerT > 0) { Sound.play('nope'); return; }
+    const c = CONFIG.skins[sk.id];
+    this.powerCd = c.recharge; this.powerT = c.time || 0;
+    game.stats.powers.push(sk.id);
+    POWERS[sk.id](this, c);
+  }
   punchBox() { return { x: this.face > 0 ? this.x + this.w - 2 : this.x - CONFIG.punchRange + 2, y: this.y + 5, w: CONFIG.punchRange, h: 12 }; }
   update(dt, c) {
     if (this.fireCd > 0) this.fireCd = Math.max(0, this.fireCd - dt);
+    if (this.powerT <= 0 && this.powerCd > 0) { this.powerCd = Math.max(0, this.powerCd - dt); if (this.powerCd === 0 && this.skin.power) Sound.play('powerReady'); }
     if (this.dead) { this.deadT -= dt; if (this.deadT <= 0) game.respawn(); return; }
     if (this.grabbed) return;   // Iron Armour is holding him
     const L = game.level;
     if (this.inv > 0) this.inv -= dt;
     if (this.punchCd > 0) this.punchCd -= dt;
     if (this.punchT > 0) this.punchT -= dt;
+    if (this.powerT > 0) { this.powerT = Math.max(0, this.powerT - dt); if (this.powerT === 0 && this.skin.id === 'ninja') this.vx = clamp(this.vx, -CONFIG.runSpeed, CONFIG.runSpeed); }
+    if (c.powerPressed) this.usePower();
     const wasGround = this.onGround;
-    moveBody(this, c, L, dt);
+    if (this.powerOn('ninja')) {
+      // Shadow Dash: straight ahead, no falling
+      this.vx = this.face * CONFIG.skins.ninja.speed; this.vy = 0; this.knockT = 0;
+      moveBody(this, { dir: this.face, jumpPressed: false, jumpHeld: true, speed: CONFIG.skins.ninja.speed / CONFIG.runSpeed }, L, dt);
+      this.vy = 0;
+      if (!game.testMode && Math.random() < 0.9) game.particles.push({ x: this.cx - this.face * 6, y: this.y + 4 + Math.random() * 16, vx: 0, vy: 0, life: 0.25, max: 0.25, color: Math.random() < 0.5 ? '#3c3c6e' : '#8a8ad8', size: 2, g: 0 });
+    } else moveBody(this, Object.assign({}, c, { speed: this.speedBoost() }), L, dt);
+    if (this.sprung) { Sound.play('spring'); burst(this.cx, this.y + this.h, 6, ['#ffffff', '#ffe14a'], 50, 0); }
     if (this.jumped) { Sound.play('jump', this.jumps); if (!wasGround) burst(this.cx, this.y + this.h, 4, ['#ffffff', '#cfefff'], 40, 0); }
+    if (this.powerOn('golden') && !game.testMode && Math.random() < 0.6) game.particles.push({ x: this.x + Math.random() * this.w, y: this.y + Math.random() * this.h, vx: 0, vy: -20, life: 0.4, max: 0.4, color: ['#ffe14a', '#ffffff', '#ff6aa8', '#7ff6ff'][(Math.random() * 4) | 0], size: 2, g: 0 });
     if (c.punchPressed && this.punchCd <= 0) {
       this.punchT = CONFIG.punchActive; this.punchCd = CONFIG.punchCooldown; this.punchHits = new Set();
       Sound.play('punch');
@@ -794,6 +1092,9 @@ class Player {
   }
   hurt(amount, srcX, force = false) {
     if (this.dead || (this.inv > 0 && !force)) return false;
+    if (this.safe()) {   // shield bubble, star power or a shadow dash: no damage
+      this.inv = Math.max(this.inv, 0.3); Sound.play('clink'); burst(this.cx, this.y + 10, 6, ['#ffffff', '#ffe14a', '#7ff6ff'], 60, 0); return false;
+    }
     this.hp = Math.max(0, this.hp - amount);
     this.inv = CONFIG.invincibleTime;
     game.stats.damageTaken.push(amount);
@@ -834,6 +1135,59 @@ class Fireball {
 }
 
 // =====================================================================
+//  Skin powers: what happens when John uses his power (CONFIG.skins has the numbers).
+//  Timed powers (speed, dash, shield, star) last CONFIG.skins[id].time; the recharge starts after.
+// =====================================================================
+const POWERS = {
+  speedy(p) { Sound.play('speed'); addText(p.cx, p.y - 6, 'SUPER SPEED!', '#ff6a6a', 9); },
+  ninja(p) { Sound.play('dash'); p.vy = 0; },
+  frost(p, c) {
+    Sound.play('freeze');
+    game.effects.push({ kind: 'ring', x: p.cx, y: p.y + 11, r: 0, max: c.range, life: 0.5 });
+    const L = game.level;
+    for (const e of L.enemies) if (!e.dead && Math.hypot(e.cx - p.cx, e.y + e.h / 2 - p.y - 11) < c.range) { e.frozen = c.time; burst(e.cx, e.y + e.h / 2, 8, ['#ffffff', '#bfe8ff'], 60); }
+    for (const sh of game.enemyShots) if (Math.hypot(sh.x - p.cx, sh.y - p.y) < c.range) sh.dead = true;
+    for (const sh of game.bossShots) if (sh.punchable && Math.abs(sh.x - p.cx) < c.range) sh.pop();   // Fire Wolf's ember pups
+    if (L.boss && L.boss.hittable() && Math.abs(L.boss.cx - p.cx) < c.range + L.boss.w / 2) L.boss.hurt(c.bossDamage, 'ice');
+  },
+  knight(p) { Sound.play('shield'); addText(p.cx, p.y - 6, 'SHIELD!', '#d5dbea', 9); },
+  thunder(p, c) {
+    Sound.play('thunder'); game.flash = Math.max(game.flash, 0.35); game.shake = Math.max(game.shake, 0.3);
+    const L = game.level, cam = game.cam, onScreen = (x) => x > cam.x - 8 && x < cam.x + VW + 8;
+    for (const e of L.enemies) if (!e.dead && onScreen(e.cx)) { game.effects.push({ kind: 'bolt', x: e.cx, y: e.y + e.h, life: 0.35, seed: e.cx | 0 }); e.hurt(c.damage, p.cx); }
+    for (const sh of game.bossShots) if (sh.punchable && !sh.dead && onScreen(sh.x)) { game.effects.push({ kind: 'bolt', x: sh.x, y: sh.floorY, life: 0.35, seed: sh.x | 0 }); sh.pop(); }
+    if (L.boss && L.boss.hittable() && onScreen(L.boss.cx)) { game.effects.push({ kind: 'bolt', x: L.boss.cx, y: L.boss.y + 20, life: 0.35, seed: 7 }); L.boss.hurt(c.bossDamage, 'thunder'); }
+  },
+  golden(p) { Sound.play('star'); addText(p.cx, p.y - 6, 'STAR POWER!', '#ffe14a', 9); },
+};
+function newStats() { return { deaths: [], damageTaken: [], defeated: 0, coins: 0, powers: [] }; }
+
+// Coins: they pop out of a defeated enemy, then fly to John by themselves.
+class Coin {
+  constructor(x, y, value) { Object.assign(this, { x, y, value, vx: (rng() - 0.5) * 140, vy: -90 - rng() * 90, t: 0, dead: false }); }
+  update(dt, p) {
+    this.t += dt;
+    if (this.t < CONFIG.coinMagnet) { this.vy += 500 * dt; this.x += this.vx * dt; this.y += this.vy * dt; return; }
+    const tx = p.cx, ty = p.y + 10, dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy);
+    const sp = 160 + this.t * 500;
+    if (d < 8 || d < sp * dt) { this.collect(); return; }
+    this.x += dx / d * sp * dt; this.y += dy / d * sp * dt;
+  }
+  collect() {
+    if (this.dead) return;
+    this.dead = true; Store.addCoins(this.value); game.stats.coins += this.value; game.coinFlash = 0.3;
+    if (game.realTime - (game.lastCoinSound || 0) > 0.05) { Sound.play('coin'); game.lastCoinSound = game.realTime; }
+  }
+  draw(ctx) { drawCoin(ctx, Math.round(this.x), Math.round(this.y), this.t); }
+}
+function drawCoin(ctx, x, y, t) {
+  const w = [5, 4, 2, 4][Math.floor(t * 10) % 4];   // spins
+  ctx.fillStyle = '#a86a08'; ctx.fillRect(x - w / 2 - 1 | 0, y - 3, w + 2, 7);
+  ctx.fillStyle = '#ffcf3a'; ctx.fillRect(x - w / 2 | 0, y - 3, w, 7);
+  ctx.fillStyle = '#fff3a0'; ctx.fillRect(x - w / 2 | 0, y - 2, 1, 3);
+}
+
+// =====================================================================
 //  Enemies (add new ones to ENEMY_TYPES with a map letter)
 // =====================================================================
 class Enemy {
@@ -841,7 +1195,8 @@ class Enemy {
     this.cfg = cfg; this.hp = cfg.health; this.maxHp = cfg.health; this.w = w; this.h = h;
     this.x = tx * T + T / 2 - w / 2; this.y = (ty + 1) * T - h;
     this.x0 = this.x; this.y0 = this.y; this.t = rng() * 10; this.face = -1; this.flash = 0; this.dead = false; this.armoured = false;
-    this.vx = 0; this.vy = 0; this.onGround = false; this.ride = null;
+    this.vx = 0; this.vy = 0; this.onGround = false; this.ride = null; this.frozen = 0;
+    this.kind = Object.keys(CONFIG).find((k) => CONFIG[k] === cfg);   // 'wasp', 'beetle'... (for coins)
   }
   get damage() { return CONFIG.enemyDamage; }
   get cx() { return this.x + this.w / 2; }
@@ -852,6 +1207,7 @@ class Enemy {
     if (this.hp <= 0) {
       this.dead = true; game.stats.defeated++;
       burst(this.cx, this.y + this.h / 2, 16, ['#b6ff3b', '#ffffff', '#9b5cff', '#ffe14a'], 110);
+      game.dropCoins(this.cx, this.y + this.h / 2, CONFIG.coins[this.kind] || 1);
       Sound.play('pop');
     } else {
       Sound.play(this.armoured ? 'clink' : 'hit');
@@ -1060,7 +1416,99 @@ class ArmouredBeetle extends HornedBeetle {
   }
 }
 
-const ENEMY_TYPES = { w: AlienWasp, b: HornedBeetle, s: StingerWasp, o: HornedHopper, a: ArmouredBeetle };
+// Horned roller: a spiky bug curled into a ball. It rolls along, and is dizzy for a moment when it bumps a wall.
+class HornedRoller extends Enemy {
+  constructor(tx, ty) { super(tx, ty, CONFIG.roller, 14, 14); this.state = 'roll'; this.st = 0; this.spin = 0; }
+  update(dt) {
+    this.tick(dt);
+    const c = this.cfg;
+    if (this.state === 'roll') {
+      const moved = this.walk(dt, c.rollSpeed, false);
+      this.spin += this.face * dt * c.rollSpeed / 7;
+      if (!moved) { this.state = 'dizzy'; this.st = c.curlTime * 2; if (nearCam(this.x)) Sound.play('roll'); }
+    } else {
+      this.st -= dt;
+      if (this.st <= 0) { this.face = -this.face; this.state = 'roll'; }
+    }
+  }
+  draw(ctx) {
+    const C = (c) => this.col(c), x = Math.round(this.x), y = Math.round(this.y);
+    const cx = x + 7, cy = y + 7, dizzy = this.state === 'dizzy';
+    // spikes around the ball turn as it rolls
+    for (let i = 0; i < 6; i++) {
+      const a = this.spin + i * Math.PI / 3;
+      ctx.fillStyle = C('#f0e6c8'); ctx.fillRect(Math.round(cx + Math.cos(a) * 7) - 1, Math.round(cy + Math.sin(a) * 7) - 1, 2, 2);
+    }
+    ctx.fillStyle = C('#3a5fa8'); ctx.fillRect(x + 2, y + 1, 10, 12); ctx.fillRect(x + 1, y + 2, 12, 10);
+    ctx.fillStyle = C('#6f9be8'); ctx.fillRect(x + 3, y + 2, 5, 2); ctx.fillRect(x + 2, y + 4, 2, 4);
+    ctx.fillStyle = C('#22396a'); const band = Math.round(Math.sin(this.spin) * 3); ctx.fillRect(x + 6 + band, y + 2, 1, 10); ctx.fillRect(x + 2, y + 7, 10, 1);
+    // little face peeking out
+    const fx = this.face > 0 ? x + 8 : x + 2;
+    ctx.fillStyle = C('#ffffff'); ctx.fillRect(fx, y + 4, 4, 3);
+    ctx.fillStyle = C('#111'); ctx.fillRect(fx + (this.face > 0 ? 2 : 0), y + 5, 2, 2);
+    ctx.fillStyle = C('#f0e6c8'); ctx.fillRect(fx + (this.face > 0 ? 3 : 0), y - 1, 1, 3);
+    if (dizzy) for (let i = 0; i < 2; i++) { const a = this.t * 6 + i * Math.PI; ctx.fillStyle = '#ffe14a'; ctx.fillRect(Math.round(cx + Math.cos(a) * 8), y - 4 + Math.round(Math.sin(a) * 2), 2, 2); }
+  }
+}
+
+// Diving hornet: hovers high up, takes aim, then dives straight at where John was.
+class DivingHornet extends Enemy {
+  constructor(tx, ty) { super(tx, ty, CONFIG.hornet, 16, 12); this.y0 = ty * T + 2; this.y = this.y0; this.state = 'hover'; this.st = 1 + rng(); this.tx = 0; this.ty = 0; }
+  update(dt) {
+    this.tick(dt);
+    const c = this.cfg, { p } = this.toPlayer(), L = game.level;
+    const dx = p.cx - this.cx, dy = (p.y + p.h / 2) - (this.y + this.h / 2);
+    if (this.state === 'hover') {
+      this.x = this.x0 + Math.sin(this.t * 1.3) * 12; this.y = this.y0 + Math.sin(this.t * 3) * 3;
+      this.face = dx < 0 ? -1 : 1;
+      this.st -= dt;
+      if (this.st <= 0 && !p.dead && Math.abs(dx) < c.sight && dy > 10 && dy < 200) { this.state = 'aim'; this.st = c.aimTime; }
+    } else if (this.state === 'aim') {
+      this.st -= dt;
+      this.tx = p.cx; this.ty = p.y + p.h / 2;
+      if (this.st <= 0) { this.state = 'dive'; if (nearCam(this.x)) Sound.play('dive'); }
+    } else if (this.state === 'dive') {
+      const ddx = this.tx - this.cx, ddy = this.ty - (this.y + this.h / 2), d = Math.hypot(ddx, ddy);
+      const stepLen = c.diveSpeed * dt;
+      const hitWall = isSolid(L, Math.floor((this.cx + ddx / (d || 1) * 8) / T), Math.floor((this.y + this.h / 2 + ddy / (d || 1) * 8) / T));
+      if (d <= stepLen || hitWall) { this.state = 'rest'; this.st = c.restTime; }
+      else { this.x += ddx / d * stepLen; this.y += ddy / d * stepLen; this.face = ddx < 0 ? -1 : 1; }
+    } else if (this.state === 'rest') {
+      this.st -= dt; if (this.st <= 0) this.state = 'rise';
+    } else if (this.state === 'rise') {
+      const hx = this.x0 + Math.sin(this.t * 1.3) * 12, ddx = hx - this.x, ddy = this.y0 - this.y, d = Math.hypot(ddx, ddy);
+      if (d < 2) { this.state = 'hover'; this.st = 1.2; }
+      else { const k = Math.min(1, c.riseSpeed * dt / d); this.x += ddx * k; this.y += ddy * k; }
+    }
+  }
+  draw(ctx) {
+    const x = Math.round(this.x), y = Math.round(this.y), C = (c) => this.col(c);
+    const wing = Math.floor(this.t * 34) % 2, diving = this.state === 'dive', aiming = this.state === 'aim';
+    withFace(ctx, x + 8, this.face, () => {
+      ctx.save(); if (diving) { ctx.translate(0, y + 6); ctx.rotate(0.5); ctx.translate(0, -(y + 6)); }
+      ctx.globalAlpha = 0.7; ctx.fillStyle = C('#ffffff');
+      if (wing) { ctx.fillRect(-4, y - 5, 7, 5); } else { ctx.fillRect(-5, y - 2, 8, 3); }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = C('#d81e5b'); ctx.fillRect(-9, y + 2, 10, 7);
+      ctx.fillStyle = C('#1a1a1a'); ctx.fillRect(-7, y + 2, 2, 7); ctx.fillRect(-3, y + 2, 2, 7);
+      ctx.fillStyle = C('#1a1a1a'); ctx.fillRect(-11, y + 5, 2, 2);
+      ctx.fillStyle = C('#ffcf3a'); ctx.fillRect(1, y + 1, 7, 8);
+      ctx.fillStyle = C('#ffffff'); ctx.fillRect(3, y + 2, 4, 4);
+      ctx.fillStyle = C(aiming ? '#ff2a2a' : '#111'); ctx.fillRect(5, y + 3, 2, 2);
+      ctx.fillStyle = C('#f0e6c8'); ctx.fillRect(4, y - 3, 1, 4); ctx.fillRect(7, y - 2, 1, 3);   // horns
+      ctx.restore();
+    });
+    if (aiming) {
+      const on = Math.floor(this.t * 12) % 2;
+      ctx.strokeStyle = on ? 'rgba(255,60,60,0.9)' : 'rgba(255,60,60,0.4)'; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(this.tx) - 5.5, Math.round(this.ty) - 5.5, 11, 11);
+      drawBang(ctx, x + 8, y - 14);
+    }
+    if (this.state === 'rest') for (let i = 0; i < 2; i++) { const a = this.t * 6 + i * Math.PI; ctx.fillStyle = '#ffe14a'; ctx.fillRect(Math.round(x + 8 + Math.cos(a) * 8), y - 4 + Math.round(Math.sin(a) * 2), 2, 2); }
+  }
+}
+
+const ENEMY_TYPES = { w: AlienWasp, b: HornedBeetle, s: StingerWasp, o: HornedHopper, a: ArmouredBeetle, u: HornedRoller, x: DivingHornet };
 
 // =====================================================================
 //  Traps and level objects
@@ -1093,6 +1541,14 @@ class FallingRock {
     }
     const j = this.state === 'shake' ? (Math.floor(this.t * 40) % 2 ? 1 : -1) : 0;
     const x = Math.round(this.x) + j, y = Math.round(this.y);
+    if (game.level && game.level.theme.name === 'ice') {
+      // an icicle
+      ctx.fillStyle = '#4aa8d8'; ctx.fillRect(x + 1, y, 10, 3); ctx.fillRect(x + 2, y + 3, 8, 3); ctx.fillRect(x + 3, y + 6, 6, 3); ctx.fillRect(x + 4, y + 9, 4, 2); ctx.fillRect(x + 5, y + 11, 2, 2);
+      ctx.fillStyle = '#bfe8ff'; ctx.fillRect(x + 3, y, 3, 2); ctx.fillRect(x + 4, y + 2, 2, 4); ctx.fillRect(x + 5, y + 6, 1, 4);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 4, y + 1, 1, 3);
+      if (this.state === 'shake') { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 2, y + 13, 1, 1); ctx.fillRect(x + 8, y + 14, 1, 1); }
+      return;
+    }
     ctx.fillStyle = '#4a4a66'; ctx.fillRect(x + 1, y, 10, 12); ctx.fillRect(x, y + 2, 12, 7);
     ctx.fillStyle = '#7a7a9c'; ctx.fillRect(x + 2, y + 1, 5, 3); ctx.fillRect(x + 1, y + 3, 2, 4);
     ctx.fillStyle = '#2e2e44'; ctx.fillRect(x + 6, y + 5, 1, 4); ctx.fillRect(x + 7, y + 8, 3, 1); ctx.fillRect(x + 3, y + 11, 6, 1);
@@ -1181,7 +1637,43 @@ class Lightning {
   }
 }
 
-const TRAP_TYPES = { R: FallingRock, J: FireJet, Z: Lightning };
+// Crusher: a heavy block on a piston. It shakes, slams down to the floor, then rises slowly.
+class Crusher {
+  constructor(tx, ty, L) {
+    this.x = tx * T - 4; this.w = 24; this.h = 16; this.top = ty * T;
+    let y = ty; while (y < L.h && !isSolid(L, tx, y)) y++;
+    this.floorY = y * T; this.y = this.top;
+    const c = CONFIG.crusher; this.offset = (tx * 0.53) % (c.upTime + c.warnTime);
+    this.reset();
+  }
+  reset() { this.y = this.top; this.state = 'up'; this.st = CONFIG.crusher.upTime * 0.5 + this.offset; }
+  update(dt) {
+    const c = CONFIG.crusher;
+    if (this.state === 'up') { this.st -= dt; if (this.st <= 0) { this.state = 'warn'; this.st = c.warnTime; } }
+    else if (this.state === 'warn') { this.st -= dt; if (this.st <= 0) this.state = 'slam'; }
+    else if (this.state === 'slam') {
+      this.y += c.slamSpeed * dt;
+      if (this.y + this.h >= this.floorY) { this.y = this.floorY - this.h; this.state = 'down'; this.st = c.downTime; if (nearCam(this.x)) { Sound.play('crush'); game.shake = Math.max(game.shake, 0.15); } burst(this.x + 12, this.floorY - 1, 8, ['#c3c9d4', '#ffcf3a'], 60); }
+    } else if (this.state === 'down') { this.st -= dt; if (this.st <= 0) this.state = 'rise'; }
+    else if (this.state === 'rise') { this.y -= c.riseSpeed * dt; if (this.y <= this.top) { this.y = this.top; this.state = 'up'; this.st = c.upTime; } }
+  }
+  hurtBox() { return this.state === 'slam' || this.state === 'down' ? { x: this.x + 1, y: this.y, w: this.w - 2, h: this.h } : null; }
+  get knockX() { return this.x + 12; }
+  draw(ctx) {
+    const j = this.state === 'warn' ? (Math.floor(game.time * 40) % 2 ? 1 : -1) : 0;
+    const x = Math.round(this.x) + j, y = Math.round(this.y);
+    ctx.fillStyle = '#3a3f4a'; ctx.fillRect(x + 9, this.top, 6, y - this.top + 2);   // piston rod
+    ctx.fillStyle = '#8a919e'; ctx.fillRect(x + 10, this.top, 2, y - this.top + 2);
+    ctx.fillStyle = '#202329'; ctx.fillRect(x, y, this.w, this.h);
+    ctx.fillStyle = '#6f7787'; ctx.fillRect(x + 1, y + 1, this.w - 2, this.h - 5);
+    ctx.fillStyle = '#a7afc0'; ctx.fillRect(x + 1, y + 1, this.w - 2, 2);
+    // yellow and black stripes on the bottom edge
+    for (let i = 0; i < this.w - 2; i += 4) { ctx.fillStyle = (i / 4) % 2 ? '#1a1a1a' : '#ffcf3a'; ctx.fillRect(x + 1 + i, y + this.h - 4, 4, 3); }
+    if (this.state === 'warn') { ctx.fillStyle = 'rgba(255,207,58,0.35)'; ctx.fillRect(x + 2, this.floorY - 3, this.w - 4, 3); }
+  }
+}
+
+const TRAP_TYPES = { R: FallingRock, J: FireJet, Z: Lightning, P: Crusher };
 
 class MovingPlatform {
   constructor(tx, ty, vertical) {
@@ -1270,9 +1762,14 @@ class IronArmour {
     this.rightX = rx * T;
     this.triggerX = this.leftX + 20;
     this.stats = { grabTries: 0, grabHits: 0, warnings: [], rests: [] };
-    this.name = 'IRON ARMOUR';
+    this.name = 'IRON ARMOUR'; this.id = 'ironArmour';
     this.reset();
   }
+  get damage() { return CONFIG.bossDamage; }
+  get maxHp() { return this.cfg.health; }
+  get hint() { return 'Dodge his attacks, then punch him while he rests (his chest glows green). Fireballs always hurt him. Stay low or he may grab you!'; }
+  highY() { return this.floorY - this.cfg.grabHeight * T; }   // the "too high" line (red arrows on the walls)
+  highReady() { return this.grabCd <= 0; }
   reset() {
     Object.assign(this, { hp: this.cfg.health, x: this.homeX, y: this.floorY - this.h, state: 'sleep', t: 0, stateTime: 0, face: -1, flash: 0,
       bag: [], last: null, grabCd: 0, attack: null, target: null, beam: null, anim: 0, done: false, holdFrom: null, grabX: 0 });
@@ -1319,7 +1816,7 @@ class IronArmour {
       case 'offBalance': if (this.t <= 0) this.enter('recover', 0.6); break;
       case 'defeated':
         if (!game.testMode && Math.random() < 0.4) burst(this.x + Math.random() * this.w, this.y + Math.random() * this.h, 4, ['#7ff6ff', '#ffffff', '#ffd23f'], 120);
-        if (this.t <= 0 && !this.done) { this.done = true; game.victory(); }
+        if (this.t <= 0 && !this.done) { this.done = true; game.victory(this); }
         break;
     }
     // He is too big to walk through: John is pushed aside (no damage).
@@ -1373,7 +1870,7 @@ class IronArmour {
   }
   resolveGrab(p) {
     this.stats.grabTries++;
-    const there = !p.dead && !p.grabbed && this.playerHigh(p) && this.inReach(p);
+    const there = !p.dead && !p.grabbed && !p.safe() && this.playerHigh(p) && this.inReach(p);
     const success = there && rng() < this.cfg.grabChance;
     if (success) {
       this.stats.grabHits++;
@@ -1420,6 +1917,7 @@ class IronArmour {
       if (p.grabbed) { p.grabbed = false; }
       game.bossShots = []; this.beam = null;
       this.enter('defeated', 2.6);
+      game.dropCoins(this.cx, this.y + 20, CONFIG.coins.ironArmour);
       Sound.play('boom');
       game.shake = 1;
     }
@@ -1538,7 +2036,371 @@ class IronArmour {
     }
   }
 }
-const BOSS_TYPES = { B: IronArmour };
+// ---------------------------------------------------------------------
+//  Boss: the Fire Wolf (level 10). Five attacks, one at a time, each with
+//  a warning of at least 0.7 s and a rest afterwards when he can be punched:
+//   Flame Dash  - crouches and scrapes the floor, then dashes to the far wall (jump over him)
+//   Pounce      - a red mark shows where he will land; fire waves run out from it (jump over them)
+//   Meteor Howl - howls at the sky; glowing circles show where fire rocks will fall (stand between them)
+//   Ember Pups  - growls; two little fire pups run at John (jump over them or punch them)
+//   Sky Spray   - only if John flies too high: he looks up, then spits fireballs upward (cooldown 5 s+)
+//  Below half health his flames turn blue and he gets a little faster.
+// ---------------------------------------------------------------------
+class FireWolf {
+  constructor(tx, ty, L) {
+    this.cfg = CONFIG.fireWolf; this.w = 64; this.h = 40;
+    this.floorY = (ty + 1) * T; this.homeX = tx * T + T / 2 - this.w / 2;
+    this.leftX = L.gate ? (L.gate.x + 1) * T : 0;
+    let rx = tx; while (rx < L.w && !isSolid(L, rx, ty)) rx++;
+    this.rightX = rx * T;
+    this.triggerX = this.leftX + 20;
+    this.stats = { sprays: 0, warnings: [], rests: [], attacks: [] };
+    this.name = 'FIRE WOLF'; this.id = 'fireWolf';
+    this.reset();
+  }
+  reset() {
+    Object.assign(this, { hp: this.cfg.health, x: this.homeX, y: this.floorY - this.h, state: 'sleep', t: 0, stateTime: 0, face: -1, flash: 0,
+      bag: [], last: null, sprayCd: 0, attack: null, target: null, targets: [], aims: [], anim: 0, done: false, from: 0 });
+  }
+  get damage() { return this.cfg.damage; }
+  get maxHp() { return this.cfg.health; }
+  get hint() { return 'Watch for his warnings and dodge, then punch him while his flames are low (he glows green). Fireballs always hurt. Fly too high and he spits fire!'; }
+  get cx() { return this.x + this.w / 2; }
+  get box() {
+    const low = this.state === 'attack' && this.attack === 'dash';   // stretched out low while dashing
+    return low ? { x: this.x + 4, y: this.y + 14, w: this.w - 8, h: this.h - 14 } : { x: this.x + 6, y: this.y + 6, w: this.w - 12, h: this.h - 6 };
+  }
+  angry() { return this.hp <= this.cfg.health / 2; }
+  speed() { return this.angry() ? this.cfg.angrySpeed : 1; }
+  warnTime() { return Math.max(this.cfg.minWarning, this.cfg.warningTime / this.speed()); }
+  sprayCooldown() { return Math.max(5, this.cfg.sprayCooldown); }
+  hittable() { return this.state !== 'sleep' && this.state !== 'defeated'; }
+  vulnerableRest() { return this.state === 'idle' || this.state === 'recover' || this.state === 'tired'; }
+  highY() { return this.floorY - this.cfg.highLine * T; }
+  highReady() { return this.sprayCd <= 0; }
+  playerHigh(p) { return (p.y + p.h) < this.highY(); }
+  canSpray(p) { return this.sprayCd <= 0 && !p.dead && this.playerHigh(p) && Math.abs(p.cx - this.cx) < 12 * T; }
+  mouth() { return { x: this.cx + this.face * 30, y: this.y + 16 }; }
+  enter(state, t) {
+    this.state = state; this.t = t; this.stateTime = 0;
+    if (state === 'warn' || state === 'sprayWarn') this.stats.warnings.push(t);
+    if (state === 'recover' || state === 'tired') this.stats.rests.push(t);
+  }
+  wake() { this.enter('intro', 1.4); Sound.play('howl'); game.shake = 0.6; }
+  update(dt) {
+    const p = game.player, c = this.cfg;
+    this.anim += dt;
+    if (this.flash > 0) this.flash -= dt;
+    if (this.sprayCd > 0) this.sprayCd -= dt;
+    if (this.state === 'sleep') return;
+    this.t -= dt; this.stateTime += dt;
+    if (['intro', 'idle', 'recover'].includes(this.state)) this.face = p.cx < this.cx ? -1 : 1;
+    switch (this.state) {
+      case 'intro': if (this.t <= 0) this.enter('idle', c.idleTime / this.speed()); break;
+      case 'idle':
+        if (this.canSpray(p)) { this.enter('sprayWarn', this.warnTime()); Sound.play('growl'); }
+        else if (this.t <= 0) this.startAttack(p);
+        break;
+      case 'warn': if (this.t <= 0) this.fire(p); break;
+      case 'attack': this.attackUpdate(dt, p); break;
+      case 'recover': if (this.t <= 0) this.enter('idle', c.idleTime / this.speed()); break;
+      case 'sprayWarn':
+        this.face = p.cx < this.cx ? -1 : 1;
+        this.target = { x: p.cx, y: p.y + p.h / 2 };
+        if (this.t <= 0) this.spray();
+        break;
+      case 'tired': if (this.t <= 0) this.enter('recover', 0.6); break;
+      case 'defeated':
+        if (!game.testMode && Math.random() < 0.4) burst(this.x + Math.random() * this.w, this.y + Math.random() * this.h, 3, ['#ffe14a', '#ff9a1a', '#ffffff'], 90);
+        if (this.t <= 0 && !this.done) { this.done = true; game.victory(this); }
+        break;
+    }
+    // his body hurts only while he dashes or pounces; otherwise John is just pushed aside
+    if (!p.dead && this.state !== 'defeated' && overlap(p, this.box)) {
+      if (this.state === 'attack' && (this.attack === 'dash' || this.attack === 'pounce')) p.hurt(c.damage, this.cx);
+      else {
+        const b = this.box;
+        if (p.cx < this.cx) p.x = Math.max(this.leftX, b.x - p.w); else p.x = Math.min(this.rightX - p.w, b.x + b.w);
+        if (p.vy > 0 && p.y + p.h < b.y + 10) p.vy = -120;
+      }
+    }
+  }
+  startAttack(p) {
+    if (!this.bag.length) {
+      this.bag = ['dash', 'pounce', 'meteor', 'pups'];
+      for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; }
+      if (this.bag[this.bag.length - 1] === this.last) this.bag.unshift(this.bag.pop());
+    }
+    this.attack = this.bag.pop(); this.last = this.attack; this.stats.attacks.push(this.attack);
+    const lo = this.leftX + 16, hi = this.rightX - 16;
+    this.face = p.cx < this.cx ? -1 : 1;
+    this.target = { x: clamp(p.cx, lo + this.w / 2, hi - this.w / 2), y: p.y + p.h / 2 };
+    if (this.attack === 'meteor') {
+      // one circle where John is, the others spread out so there is always room between them
+      const xs = [clamp(p.cx, lo, hi)];
+      for (let tries = 0; xs.length < Math.max(1, this.cfg.meteors) && tries < 200; tries++) {
+        const x = lo + rng() * (hi - lo);
+        if (xs.every((o) => Math.abs(o - x) > 56)) xs.push(x);
+      }
+      this.targets = xs;
+    }
+    this.enter('warn', this.warnTime());
+    Sound.play(this.attack === 'meteor' ? 'howl' : this.attack === 'pups' ? 'growl' : this.attack === 'dash' ? 'sizzle' : 'growl');
+  }
+  fire(p) {
+    const c = this.cfg, s = this.speed();
+    if (this.attack === 'dash') { this.enter('attack', 5); Sound.play('dash'); }
+    else if (this.attack === 'pounce') { this.from = this.x; this.enter('attack', c.pounceTime); Sound.play('pounce'); }
+    else if (this.attack === 'meteor') {
+      this.targets.forEach((x, i) => game.bossShots.push(new WolfMeteor(x, this.floorY, c.meteorFall + i * 0.12)));
+      this.enter('attack', c.meteorFall + this.targets.length * 0.12 + 0.3);
+    } else {
+      for (let i = 0; i < c.pups; i++) game.bossShots.push(new EmberPup(this.cx + this.face * 26, this.floorY, this.face, c.pupSpeed * s, i * 0.55, this));
+      this.enter('attack', 0.6 + c.pups * 0.55);
+      Sound.play('yip');
+    }
+  }
+  attackUpdate(dt, p) {
+    const c = this.cfg;
+    if (this.attack === 'dash') {
+      this.x += this.face * c.dashSpeed * this.speed() * dt;
+      if (!game.testMode && Math.random() < 0.8) game.particles.push({ x: this.cx - this.face * 30, y: this.floorY - 4 - Math.random() * 10, vx: -this.face * 30, vy: -20, life: 0.4, max: 0.4, color: this.flameCols()[(Math.random() * 3) | 0], size: 2, g: 0 });
+      const hitWall = this.face > 0 ? this.x + this.w >= this.rightX : this.x <= this.leftX;
+      if (hitWall || this.t <= 0) {
+        this.x = clamp(this.x, this.leftX, this.rightX - this.w);
+        game.shake = Math.max(game.shake, 0.4); Sound.play('thud');
+        addText(this.cx, this.y - 6, 'BONK!', '#ffe14a', 10);
+        this.enter('recover', c.restAfterAttack / this.speed());
+      }
+    } else if (this.attack === 'pounce') {
+      const dur = c.pounceTime, k = Math.min(1, this.stateTime / dur);
+      this.x = lerp(this.from, this.target.x - this.w / 2, k);
+      this.y = this.floorY - this.h - 80 * 4 * k * (1 - k);
+      if (k >= 1) {
+        this.y = this.floorY - this.h;
+        const sp = c.waveSpeed * this.speed();
+        game.bossShots.push(new FireWave(this.cx - 18, this.floorY, -1, sp, this), new FireWave(this.cx + 18, this.floorY, 1, sp, this));
+        game.shake = Math.max(game.shake, 0.5); Sound.play('thud');
+        burst(this.cx, this.floorY - 2, 16, this.flameCols(), 120);
+        this.enter('recover', c.restAfterAttack / this.speed());
+      }
+    } else if (this.t <= 0) {
+      this.enter('recover', c.restAfterAttack / this.speed());
+    }
+  }
+  spray() {
+    const c = this.cfg, m = this.mouth();
+    const base = Math.atan2(this.target.y - m.y, this.target.x - m.x);
+    this.aims = [];
+    for (let i = 0; i < c.sprayShots; i++) {
+      const a = base + (i - (c.sprayShots - 1) / 2) * 0.32;
+      this.aims.push(a);
+      game.bossShots.push(new WolfFire(m.x, m.y, Math.cos(a) * c.spraySpeed, Math.sin(a) * c.spraySpeed));
+    }
+    this.stats.sprays++;
+    this.sprayCd = this.sprayCooldown();
+    Sound.play('fireball');
+    this.enter('tired', c.tiredTime);
+    addText(this.cx, this.y - 8, 'PANT PANT', '#ffe14a', 8);
+  }
+  hurt(dmg, kind) {
+    if (!this.hittable()) return false;
+    if (kind === 'punch' && !this.vulnerableRest()) {
+      // while he attacks his flames blaze: punches just bounce off
+      Sound.play('sizzle');
+      burst(this.cx + this.face * 10, this.y + 16, 5, this.flameCols(), 90);
+      addText(this.cx, this.y - 6, 'TOO HOT!', '#ffb020', 8);
+      return false;
+    }
+    if (kind === 'ice') dmg *= 2;   // the Fire Wolf really doesn't like ice
+    this.hp = Math.max(0, this.hp - dmg); this.flash = 0.12;
+    Sound.play('hit');
+    burst(this.cx + this.face * 10, this.y + 16, 8, ['#ffffff', '#ffe14a', '#ff9a1a'], 120);
+    addText(this.cx, this.y - 6, kind === 'punch' ? 'BOP!' : '-' + dmg, '#ffe14a', kind === 'punch' ? 9 : 11);
+    if (this.hp <= 0) {
+      game.bossShots = [];
+      this.y = this.floorY - this.h;
+      this.enter('defeated', 2.6);
+      game.dropCoins(this.cx, this.y + 10, CONFIG.coins.fireWolf);
+      Sound.play('boom'); game.shake = 1;
+    }
+    return true;
+  }
+  flameCols() { return this.angry() ? ['#ffffff', '#7ff6ff', '#3a86ff'] : ['#ffe14a', '#ff9a1a', '#ff4a10']; }
+  draw(ctx) {
+    const col = (cc) => (this.flash > 0 ? '#ffffff' : cc);
+    const s = this.state, an = this.anim, fl = this.flameCols();
+    const defeated = s === 'defeated';
+    const out = defeated ? Math.min(1, this.stateTime / 1.2) : 0;   // his fire goes out and he becomes a happy puppy
+    const crouch = (s === 'warn' && (this.attack === 'dash' || this.attack === 'pounce')) ? 5 : 0;
+    const dash = s === 'attack' && this.attack === 'dash';
+    const howl = (s === 'warn' && this.attack === 'meteor') || s === 'intro';
+    const lookUp = s === 'sprayWarn';
+    const bob = (s === 'idle' || s === 'recover' || s === 'sleep') ? Math.round(Math.sin(an * 3)) : 0;
+    ctx.save();
+    ctx.translate(Math.round(this.cx), Math.round(this.y) + bob);
+    if (s === 'tired') ctx.translate(0, Math.round(Math.sin(an * 6)));
+    if (defeated) { const k = 1 - out * 0.45; ctx.translate(0, this.h); ctx.scale(k, k); ctx.translate(0, -this.h); }
+    ctx.scale(this.face, 1);
+    const F = defeated ? '#8a5a3a' : '#5a1a22', FD = defeated ? '#5e3a24' : '#36101a', FL = defeated ? '#c08a5a' : '#8a2a2a';
+    const r = (x, y, w, h, cc) => { ctx.fillStyle = col(cc); ctx.fillRect(x, y, w, h); };
+    const flame = (x, y, w, hmax, i) => {
+      // one flickering flame: tall in the middle
+      const h = Math.max(2, Math.round(hmax * (0.6 + 0.4 * Math.sin(an * 14 + i * 1.7))));
+      r(x, y - h, w, h, fl[2]); r(x + 1, y - h + 2, Math.max(1, w - 2), Math.max(1, h - 2), fl[1]); r(x + 1, y - Math.max(1, h >> 1), Math.max(1, w - 2), Math.max(1, h >> 1), fl[0]);
+    };
+    // fire tail
+    if (!defeated) for (let i = 0; i < 4; i++) flame(-36 + i * 3, 20 - i * 2 + crouch, 4, 10 + i * 2, i);
+    else { r(-34, 18, 8, 4, F); r(-36, 14 + Math.round(Math.sin(an * 12) * 2), 4, 6, FL); }   // wagging puppy tail
+    // legs
+    const step = dash ? Math.round(Math.sin(an * 30) * 3) : 0;
+    r(-24 + step, 30, 6, 10, FD); r(-16 - step, 30, 6, 10, F);
+    r(12 - step, 30, 6, 10, FD); r(20 + step, 30, 6, 10, F);
+    r(-25 + step, 38, 8, 2, '#1a0a0e'); r(19 + step, 38, 8, 2, '#1a0a0e');
+    // body
+    r(-28, 14 + crouch, 50, 18 - crouch, F);
+    r(-26, 12 + crouch, 44, 3, F);
+    r(4, 18 + crouch, 16, 13 - crouch, FL);                       // chest
+    r(-20, 22 + crouch, 18, 2, FD);
+    // glowing heart: green when he can be punched
+    if (!defeated) { const pulse = Math.floor(an * 6) % 2; r(8, 22 + crouch, 6, 5, this.vulnerableRest() ? (pulse ? '#7cf27e' : '#3fdc5a') : (pulse ? fl[0] : fl[1])); }
+    // flame mane along his back
+    if (!defeated) for (let i = 0; i < 8; i++) flame(-24 + i * 6, 13 + crouch, 5, (s === 'recover' || s === 'tired' || s === 'idle') ? 5 : 10, i + 3);
+    // head
+    const hy = (lookUp ? -6 : howl ? -8 : 0) + crouch;
+    ctx.save();
+    if (howl || lookUp) { ctx.translate(18, 14 + hy); ctx.rotate(-0.5); ctx.translate(-18, -(14 + hy)); }
+    r(14, 4 + hy, 18, 16, F);
+    r(28, 11 + hy, 10, 8, F); r(36, 11 + hy, 3, 3, '#1a0a0e');      // snout and nose
+    r(28, 17 + hy, 10, 2, FD);                                     // mouth
+    r(16, -4 + hy, 5, 9, FD); r(17, -2 + hy, 3, 6, FL);            // ears
+    r(23, -2 + hy, 5, 7, FD); r(24, 0 + hy, 3, 4, FL);
+    if (defeated && out >= 1) { r(24, 8 + hy, 3, 1, '#1a0a0e'); r(31, 19 + hy, 4, 3, '#ff6aa8'); }   // happy closed eye, tongue out
+    else { r(23, 8 + hy, 5, 3, defeated ? '#1a0a0e' : (this.angry() ? '#7ff6ff' : '#ffe14a')); r(26, 8 + hy, 2, 3, '#1a0a0e'); }
+    // fire in his mouth before Sky Spray, ember breath while howling
+    if (lookUp || (s === 'warn' && this.attack === 'pups')) { const k = 1 - this.t / this.warnTime(); r(30, 15 + hy, 9, 3, fl[1]); if (k > 0.4) r(36, 13 + hy, 6, 6, fl[0]); }
+    ctx.restore();
+    ctx.restore();
+    if (s === 'tired' || (s === 'recover' && this.attack === 'dash')) {
+      for (let i = 0; i < 3; i++) { const a = an * 4 + i * 2.1; ctx.fillStyle = '#ffe14a'; ctx.fillRect(Math.round(this.cx + Math.cos(a) * 16), Math.round(this.y - 6 + Math.sin(a) * 4), 3, 3); }
+    }
+    if (s === 'sprayWarn') drawBang(ctx, this.cx, this.y - 30, true);
+    if (s === 'warn' && this.attack === 'pups') {
+      for (let i = 0; i < this.cfg.pups; i++) { const on = Math.floor(an * 10 + i) % 2; ctx.fillStyle = on ? fl[0] : fl[1]; ctx.fillRect(Math.round(this.cx + this.face * (26 + i * 10)), this.floorY - 6 - (on ? 2 : 0), 4, 4); }
+    }
+    if (defeated && out >= 1 && Math.floor(an * 2) % 2) txt(ctx, '♥', this.cx + this.face * 18, this.y + 2, 10, '#ff6aa8', 'center', '#7a1a3a');
+  }
+  drawWarnings(ctx) {
+    const s = this.state, on = Math.floor(this.anim * 12) % 2;
+    if (s === 'warn' && this.attack === 'dash') {
+      // a blinking fire line along the floor where he will run
+      const x1 = this.face > 0 ? this.x + this.w : this.leftX, x2 = this.face > 0 ? this.rightX : this.x;
+      ctx.fillStyle = on ? 'rgba(255,90,40,0.8)' : 'rgba(255,90,40,0.35)';
+      for (let x = x1; x < x2; x += 10) ctx.fillRect(Math.round(x), this.floorY - 3, 6, 3);
+      const ax = Math.round(this.face > 0 ? this.x + this.w + 14 : this.x - 14), ay = this.floorY - 26;
+      ctx.fillRect(ax - 6, ay - 1, 10, 3); ctx.fillRect(ax + this.face * 4 - 1, ay - 4, 2, 9); ctx.fillRect(ax + this.face * 6 - 1, ay - 2, 2, 5);
+    }
+    if (s === 'warn' && this.attack === 'pounce') drawTarget(ctx, this.target.x, this.floorY, this.anim);
+    if (s === 'warn' && this.attack === 'meteor') for (const x of this.targets) drawMeteorMark(ctx, x, this.floorY, this.anim, 1 - this.t / this.warnTime());
+    if (s === 'sprayWarn') {
+      const m = this.mouth(), base = Math.atan2(this.target.y - m.y, this.target.x - m.x), n = this.cfg.sprayShots;
+      ctx.fillStyle = on ? 'rgba(255,150,40,0.85)' : 'rgba(255,150,40,0.35)';
+      for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.32; for (let k = 12; k < 260; k += 8) ctx.fillRect(Math.round(m.x + Math.cos(a) * k), Math.round(m.y + Math.sin(a) * k), 2, 2); }
+    }
+  }
+}
+function drawMeteorMark(ctx, x, floorY, t, k) {
+  const on = Math.floor(t * 10) % 2, X = Math.round(x), r = 12;
+  ctx.fillStyle = `rgba(255,120,30,${0.15 + 0.25 * k})`; ctx.fillRect(X - r, floorY - 46, r * 2, 44);
+  ctx.fillStyle = on ? 'rgba(255,200,60,0.95)' : 'rgba(255,120,30,0.6)';
+  ctx.fillRect(X - r, floorY - 2, r * 2, 2); ctx.fillRect(X - r + 3, floorY - 4, r * 2 - 6, 2);
+  ctx.fillRect(X - 1, floorY - 40 + (on ? 2 : 0), 3, 8); ctx.fillRect(X - 4, floorY - 32 + (on ? 2 : 0), 9, 2); ctx.fillRect(X - 2, floorY - 30 + (on ? 2 : 0), 5, 2);
+}
+const BOSS_TYPES = { ironArmour: IronArmour, fireWolf: FireWolf };
+
+// Fire Wolf attacks
+class WolfMeteor {
+  constructor(x, floorY, fall) { Object.assign(this, { x, floorY, fall, t: 0, landed: false, life: 0.25, dead: false }); this.y = floorY - 230; }
+  update(dt) {
+    if (!this.landed) {
+      this.t += dt; const k = Math.min(1, this.t / this.fall);
+      this.y = lerp(this.floorY - 230, this.floorY - 8, k * k);
+      if (k >= 1) { this.landed = true; burst(this.x, this.floorY - 4, 16, ['#ffe14a', '#ff9a1a', '#ff4a10', '#3a2a2a'], 120); game.shake = Math.max(game.shake, 0.25); Sound.play('crash'); }
+    } else { this.life -= dt; if (this.life <= 0) this.dead = true; }
+  }
+  hits(p) { return this.landed ? overlap(p, { x: this.x - 12, y: this.floorY - 30, w: 24, h: 30 }) : overlap(p, { x: this.x - 7, y: this.y - 7, w: 14, h: 14 }); }
+  get knockX() { return this.x; }
+  draw(ctx) {
+    if (!this.landed) {
+      drawMeteorMark(ctx, this.x, this.floorY, this.t, 1);
+      const x = Math.round(this.x), y = Math.round(this.y);
+      ctx.fillStyle = 'rgba(255,140,40,0.5)'; ctx.fillRect(x - 3, y - 26, 6, 20);
+      ctx.fillStyle = '#3a2a2a'; ctx.fillRect(x - 7, y - 6, 14, 13); ctx.fillRect(x - 6, y - 7, 12, 15);
+      ctx.fillStyle = '#ff7a1a'; ctx.fillRect(x - 5, y - 4, 4, 3); ctx.fillRect(x + 1, y + 1, 4, 3); ctx.fillRect(x - 3, y + 3, 2, 2);
+      ctx.fillStyle = '#ffe14a'; ctx.fillRect(x - 4, y - 3, 2, 1);
+    } else {
+      ctx.globalAlpha = Math.max(0, this.life / 0.25);
+      const X = Math.round(this.x);
+      for (let i = 0; i < 5; i++) { const h = 10 + ((i * 7 + Math.floor(game.time * 30)) % 18); ctx.fillStyle = i % 2 ? '#ffe14a' : '#ff7a1a'; ctx.fillRect(X - 11 + i * 5, this.floorY - h, 4, h); }
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+class FireWave {
+  constructor(x, floorY, dir, speed, boss) { Object.assign(this, { x, floorY, dir, speed, minX: boss.leftX, maxX: boss.rightX, dead: false, t: 0, boss }); }
+  update(dt) { this.t += dt; this.x += this.dir * this.speed * dt; if (this.x < this.minX - 8 || this.x > this.maxX + 8) this.dead = true; }
+  get box() { return { x: this.x - 7, y: this.floorY - 15, w: 14, h: 15 }; }
+  hits(p) { return overlap(p, this.box); }
+  get knockX() { return this.x - this.dir * 20; }
+  draw(ctx) {
+    const b = this.box, fl = this.boss.flameCols();
+    for (let i = 0; i < 4; i++) {
+      const hh = 6 + ((i * 5 + Math.floor(this.t * 20) * 7) % 10);
+      ctx.fillStyle = fl[2]; ctx.fillRect(Math.round(b.x) + i * 3 + 1, this.floorY - hh, 3, hh);
+      ctx.fillStyle = fl[0]; ctx.fillRect(Math.round(b.x) + i * 3 + 2, this.floorY - (hh >> 1), 1, hh >> 1);
+    }
+    ctx.fillStyle = fl[1]; ctx.fillRect(Math.round(b.x) + 2, this.floorY - 4, 10, 4);
+  }
+}
+// A little ember pup: runs along the floor at John. One punch or jump over it.
+class EmberPup {
+  constructor(x, floorY, dir, speed, delay, boss) { Object.assign(this, { x, floorY, dir, speed, delay, minX: boss.leftX, maxX: boss.rightX, dead: false, t: 0, boss, punchable: true }); }
+  update(dt) {
+    if (this.delay > 0) { this.delay -= dt; return; }
+    this.t += dt; this.x += this.dir * this.speed * dt;
+    if (this.x < this.minX + 4 || this.x > this.maxX - 4) this.pop();
+  }
+  pop() { if (this.dead) return; this.dead = true; burst(this.x, this.floorY - 6, 10, this.boss.flameCols(), 70); if (nearCam(this.x)) Sound.play('pop'); }
+  get box() { return { x: this.x - 7, y: this.floorY - 11, w: 14, h: 11 }; }
+  hits(p) { return this.delay <= 0 && overlap(p, this.box); }
+  get knockX() { return this.x - this.dir * 20; }
+  draw(ctx) {
+    if (this.delay > 0) return;
+    const fl = this.boss.flameCols(), x = Math.round(this.x), y = this.floorY, leg = Math.floor(this.t * 16) % 2;
+    withFace(ctx, x, this.dir, () => {
+      ctx.fillStyle = fl[2]; ctx.fillRect(-7, y - 9, 11, 6); ctx.fillRect(-9, y - 12 - leg, 3, 4);   // body, flame tail
+      ctx.fillStyle = fl[1]; ctx.fillRect(2, y - 11, 6, 6); ctx.fillRect(3, y - 13, 2, 2); ctx.fillRect(6, y - 13, 2, 2);   // head, ears
+      ctx.fillStyle = fl[0]; ctx.fillRect(-5, y - 8, 6, 2);
+      ctx.fillStyle = '#1a0a0e'; ctx.fillRect(5, y - 10, 1, 1); ctx.fillRect(-6 + leg, y - 3, 2, 3); ctx.fillRect(1 - leg, y - 3, 2, 3);
+    });
+  }
+}
+// Sky Spray fireballs
+class WolfFire {
+  constructor(x, y, vx, vy) { Object.assign(this, { x, y, vx, vy, life: 3, dead: false, t: 0 }); }
+  update(dt) {
+    this.t += dt; this.x += this.vx * dt; this.y += this.vy * dt; this.life -= dt;
+    if (this.life <= 0 || isSolid(game.level, Math.floor(this.x / T), Math.floor(this.y / T))) { this.dead = true; burst(this.x, this.y, 6, ['#ffe14a', '#ff7a1a'], 50); }
+  }
+  hits(p) { return overlap(p, { x: this.x - 4, y: this.y - 4, w: 8, h: 8 }); }
+  get knockX() { return this.x; }
+  draw(ctx) {
+    const x = Math.round(this.x), y = Math.round(this.y), f = Math.floor(this.t * 20) % 2;
+    ctx.fillStyle = '#ff3b10'; ctx.fillRect(x - 4, y - 3, 8, 6); ctx.fillRect(x - 3, y - 4, 6, 8);
+    ctx.fillStyle = '#ff9a1a'; ctx.fillRect(x - 3, y - 2, 6, 4);
+    ctx.fillStyle = f ? '#fff3a0' : '#ffe14a'; ctx.fillRect(x - 1, y - 1, 2 + f, 2);
+  }
+}
 
 class BossTree {
   constructor(x0, y0, tx, floorY, dur) {
@@ -1661,6 +2523,15 @@ function getTiles(theme) {
     ctx.fillStyle = theme.topDark; ctx.fillRect(0, 0, T, 1);
     if (theme.name === 'cave') { ctx.fillStyle = '#ffffff'; ctx.fillRect(4, 2, 1, 1); ctx.fillRect(11, 3, 1, 1); }
     if (theme.name === 'volcano') { ctx.fillStyle = '#3a2020'; ctx.fillRect(0, 0, T, 2); ctx.fillStyle = '#ffd166'; ctx.fillRect(3, 3, 3, 1); ctx.fillRect(10, 4, 2, 1); }
+    if (theme.name === 'ice') { ctx.fillStyle = '#dcefff'; ctx.fillRect(0, 4, T, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(2, 6, 3, 2); ctx.fillRect(9, 6, 2, 3); ctx.fillRect(13, 6, 2, 1); }
+    if (theme.name === 'ember') { ctx.fillStyle = '#1c1622'; ctx.fillRect(0, 0, T, 2); ctx.fillStyle = '#ffe14a'; ctx.fillRect(4, 3, 2, 1); ctx.fillRect(11, 4, 3, 1); }
+    if (theme.name === 'sky') { ctx.fillStyle = '#e9f3ff'; for (let x = 0; x < T; x += 4) ctx.fillRect(x, 5 + ((x >> 2) % 2), 4, 2); }
+  };
+  const cloudFill = (ctx, flip) => {
+    // puffy cloud blocks for the sky level
+    ctx.fillStyle = theme.dirt; ctx.fillRect(0, 0, T, T);
+    ctx.fillStyle = theme.dirtLight; ctx.fillRect(flip ? 8 : 2, 2, 5, 3); ctx.fillRect(flip ? 3 : 10, 9, 4, 3);
+    ctx.fillStyle = theme.dirtDark; ctx.fillRect(flip ? 2 : 9, 6, 5, 1); ctx.fillRect(flip ? 10 : 1, 13, 5, 1);
   };
   const brick = (ctx, capped) => {
     ctx.fillStyle = theme.dirt; ctx.fillRect(0, 0, T, T);
@@ -1669,10 +2540,28 @@ function getTiles(theme) {
     if (capped) { ctx.fillStyle = theme.top; ctx.fillRect(0, 0, T, 4); ctx.fillStyle = theme.topLight; ctx.fillRect(0, 0, T, 1); ctx.fillStyle = theme.topDark; ctx.fillRect(0, 4, T, 1); }
   };
   const make = (fn) => { const c = makeCanvas(T, T); fn(c.getContext('2d')); return c; };
+  const base = theme.clouds ? cloudFill : fill;
   const tiles = {
-    fill: [make((c) => fill(c, false)), make((c) => fill(c, true))],
-    top: [make((c) => { fill(c, false); top(c); }), make((c) => { fill(c, true); top(c); })],
+    fill: [make((c) => base(c, false)), make((c) => base(c, true))],
+    top: [make((c) => { base(c, false); top(c); }), make((c) => { base(c, true); top(c); })],
+    ice: make((c) => {
+      c.fillStyle = '#8fd4f5'; c.fillRect(0, 0, T, T);
+      c.fillStyle = '#c8efff'; c.fillRect(0, 0, T, 3); c.fillRect(2, 5, 5, 1); c.fillRect(9, 9, 4, 1); c.fillRect(3, 12, 2, 1);
+      c.fillStyle = '#ffffff'; c.fillRect(1, 1, 5, 1); c.fillRect(10, 1, 3, 1); c.fillRect(11, 4, 1, 3); c.fillRect(4, 7, 1, 3);
+      c.fillStyle = '#5aaee0'; c.fillRect(0, T - 1, T, 1); c.fillRect(7, 6, 1, 6); c.fillRect(13, 10, 1, 4);
+    }),
+    spring: make((c) => {
+      c.fillStyle = '#3a3f4a'; c.fillRect(1, 12, 14, 4);
+      c.fillStyle = '#c9ced8'; for (let y = 6; y < 12; y += 2) c.fillRect(3 + (y % 4), y, 8, 1);
+      c.fillStyle = '#e8262e'; c.fillRect(0, 2, T, 4); c.fillStyle = '#ff6a6a'; c.fillRect(0, 2, T, 1); c.fillStyle = '#a8141c'; c.fillRect(0, 5, T, 1);
+    }),
     brick: make((c) => brick(c, false)), brickTop: make((c) => brick(c, true)),
+    mudTop: make((c) => {
+      fill(c, false);
+      c.fillStyle = '#2a1e10'; c.fillRect(0, 0, T, 6); c.fillStyle = '#5a4424'; c.fillRect(0, 0, T, 5);
+      c.fillStyle = '#7a6236'; c.fillRect(0, 1, T, 1); c.fillRect(4, 3, 3, 1); c.fillRect(11, 2, 2, 1);
+      c.fillStyle = '#5a4424'; c.fillRect(3, 5, 2, 3); c.fillRect(10, 5, 2, 4);
+    }),
     honeyTop: make((c) => {
       fill(c, false);
       c.fillStyle = '#c98a0e'; c.fillRect(0, 0, T, 6); c.fillStyle = '#f5b91d'; c.fillRect(0, 0, T, 5);
@@ -1693,8 +2582,9 @@ function getTiles(theme) {
 
 function drawJohn(ctx, p) {
   if (p.dead) return;
-  if (p.inv > 0 && !p.grabbed && Math.floor(p.inv * 14) % 2 === 0) return;   // flashing after a hit
-  const hair = '#6b3a1c', hairD = '#4a2510', skin = '#f2c28f', skinD = '#d99e6a', shirt = '#18181c', shirtL = '#3a3a44', jeans = '#2f62c0', jeansD = '#22488f', shoe = '#262626';
+  if (p.inv > 0 && !p.grabbed && !(p.safe && p.safe()) && Math.floor(p.inv * 14) % 2 === 0) return;   // flashing after a hit
+  const sk = p.skin || SKINS[0];
+  const { hair, hairD, shirt, shirtL, jeans, jeansD, shoe } = sk, skin = '#f2c28f', skinD = '#d99e6a';
   const air = !p.onGround && !p.grabbed;
   const walk = p.onGround && Math.abs(p.vx) > 10;
   const sw = walk ? Math.round(Math.sin(p.anim * 2.2) * 2) : 0;
@@ -1702,6 +2592,7 @@ function drawJohn(ctx, p) {
   withFace(ctx, p.x + p.w / 2, p.face, () => {
     ctx.translate(0, Math.round(p.y));
     const r = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+    if (sk.extra === 'cape') { const fl = walk || air ? 2 : 0; r(-6 - fl, 8, 3, 10 - fl, sk.extraCol); r(-7 - fl, 12, 2, 7 - fl, '#a8141c'); }
     // back arm
     if (p.grabbed) { r(-5, 2, 2, 7, shirt); r(-5, 0, 2, 2, skin); }
     else { r(-5, 9 - (air ? 2 : 0), 2, 4, shirt); r(-5, 13 - (air ? 2 : 0) - sw / 2, 2, 2, skin); }
@@ -1718,6 +2609,13 @@ function drawJohn(ctx, p) {
     r(-3, 2, 7, 6, skin); r(-1, 4, 1, 1, skinD);
     r(2, 4, 1, 1, '#1a1a1a'); r(2, 6, 2, 1, skinD);
     r(-4, 0, 8, 2, hair); r(-4, 2, 3, 3, hair); r(1, 2, 3, 1, hair); r(-4, 0, 8, 1, hairD); r(-4, 5, 1, 1, hairD);
+    // skin extras
+    const xc = sk.extraCol;
+    if (sk.extra === 'cap') { r(-4, -1, 8, 2, xc); r(3, 0, 3, 1, '#e02a2a'); r(-4, -1, 8, 1, '#d8d8e0'); }
+    else if (sk.extra === 'headband') { r(-4, 2, 8, 1, xc); r(-6, 2, 2, 1, xc); r(-7, 3 + (walk || air ? 0 : 1), 1, 2, xc); }
+    else if (sk.extra === 'hood') { r(-5, -1, 9, 2, xc); r(-5, 1, 2, 7, xc); r(3, -1, 2, 2, xc); r(-5, 7, 4, 1, '#d2f6ff'); }
+    else if (sk.extra === 'helmet') { r(-4, -1, 8, 3, '#c9ced8'); r(-4, 2, 2, 5, '#a7afc0'); r(-4, -1, 8, 1, '#e0e6f0'); r(-2, -4, 3, 3, xc); r(-4, -3, 2, 2, xc); }
+    else if (sk.extra === 'bolt') { r(-3, -1, 1, 1, hair); r(0, -2, 1, 2, hair); r(3, -1, 1, 1, hair); r(0, 9, 2, 1, xc); r(-1, 10, 2, 1, xc); r(0, 11, 2, 1, xc); r(-1, 12, 1, 1, xc); }
     // front arm
     if (punching) { r(2, 9, 4, 2, shirt); r(6, 9, 3, 2, skin); r(9, 8, 3, 4, skin); r(9, 8, 3, 1, skinD); }
     else if (p.grabbed) { r(2, 2, 2, 7, shirt); r(2, 0, 2, 2, skin); }
@@ -1753,6 +2651,42 @@ function drawIcon(size) {
 function drawDecor(ctx, d, theme) {
   const x = d.x * T, gy = (d.y + 1) * T;
   if (d.type === 't') {
+    if (theme.name === 'ice') {
+      // snowy pine
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(x + 6, gy - 8, 4, 8);
+      for (let k = 0; k < 4; k++) { const w = 26 - k * 6, yy = gy - 14 - k * 9; ctx.fillStyle = '#1f6a4a'; ctx.fillRect(x + 8 - w / 2, yy, w, 8); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 8 - w / 2, yy, w, 2); ctx.fillRect(x + 8 - w / 2 + 2, yy + 2, 3, 1); }
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 7, gy - 46, 2, 3);
+      return;
+    }
+    if (theme.name === 'swamp') {
+      // a spooky (but friendly) dead tree with glowing eyes in its hollow
+      ctx.fillStyle = '#2a2016'; ctx.fillRect(x + 4, gy - 40, 8, 40); ctx.fillRect(x - 6, gy - 34, 12, 3); ctx.fillRect(x - 8, gy - 40, 3, 7); ctx.fillRect(x + 12, gy - 30, 12, 3); ctx.fillRect(x + 21, gy - 38, 3, 9);
+      ctx.fillStyle = '#3e3020'; ctx.fillRect(x + 5, gy - 40, 2, 40);
+      ctx.fillStyle = '#120c06'; ctx.fillRect(x + 5, gy - 24, 6, 8);
+      const blink = Math.floor(game.time * 0.7 + d.x) % 6 === 0;
+      if (!blink) { ctx.fillStyle = '#ffe14a'; ctx.fillRect(x + 6, gy - 21, 1, 2); ctx.fillRect(x + 9, gy - 21, 1, 2); }
+      ctx.fillStyle = '#6a8a4a'; ctx.fillRect(x - 6, gy - 31, 1, 6); ctx.fillRect(x + 16, gy - 27, 1, 8);   // hanging moss
+      return;
+    }
+    if (theme.name === 'sky') {
+      // a rainbow arch
+      const cols = ['#ff5a5a', '#ffb020', '#ffe14a', '#7cf27e', '#5fd6ff', '#9b5cff'];
+      cols.forEach((cl, i) => { ctx.strokeStyle = cl; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 8, gy, 30 - i * 2, Math.PI, 0); ctx.stroke(); });
+      return;
+    }
+    if (theme.name === 'factory') {
+      // a tall chimney pipe with a red light
+      ctx.fillStyle = '#3a3f4a'; ctx.fillRect(x + 2, gy - 48, 12, 48); ctx.fillStyle = '#5d636f'; ctx.fillRect(x + 3, gy - 48, 3, 48);
+      ctx.fillStyle = '#202329'; ctx.fillRect(x, gy - 50, 16, 3); ctx.fillRect(x, gy - 30, 16, 2);
+      ctx.fillStyle = Math.floor(game.time * 2) % 2 ? '#ff4040' : '#7a2020'; ctx.fillRect(x + 6, gy - 44, 4, 3);
+      return;
+    }
+    if (theme.name === 'ember') {
+      // a burnt tree with glowing cracks
+      ctx.fillStyle = '#1a1218'; ctx.fillRect(x + 5, gy - 34, 6, 34); ctx.fillRect(x - 4, gy - 30, 10, 3); ctx.fillRect(x - 5, gy - 36, 3, 6); ctx.fillRect(x + 10, gy - 24, 10, 3); ctx.fillRect(x + 17, gy - 30, 3, 6);
+      ctx.fillStyle = Math.floor(game.time * 3 + d.x) % 2 ? '#ff7a1a' : '#ffb020'; ctx.fillRect(x + 7, gy - 20, 1, 6); ctx.fillRect(x + 8, gy - 14, 1, 4); ctx.fillRect(x + 9, gy - 28, 1, 4);
+      return;
+    }
     if (theme.name === 'hive') {
       ctx.fillStyle = '#4a3014'; ctx.fillRect(x + 5, gy - 30, 6, 30);
       ctx.fillStyle = '#2d6a1a'; ctx.fillRect(x - 10, gy - 42, 36, 14); ctx.fillRect(x - 4, gy - 48, 24, 6);
@@ -1764,6 +2698,16 @@ function drawDecor(ctx, d, theme) {
       ctx.fillStyle = '#33d14f'; ctx.fillRect(x - 4, gy - 44, 14, 6); ctx.fillRect(x - 8, gy - 34, 8, 4); ctx.fillRect(x + 12, gy - 38, 8, 4);
       ctx.fillStyle = '#169a33'; ctx.fillRect(x - 10, gy - 29, 36, 1);
     }
+  } else if (d.type === 'k' && theme.name === 'factory') {
+    // crates and a barrel
+    ctx.fillStyle = '#8a5a2a'; ctx.fillRect(x - 4, gy - 14, 14, 14); ctx.fillStyle = '#5e3a18'; ctx.fillRect(x - 4, gy - 14, 14, 2); ctx.fillRect(x + 2, gy - 14, 2, 14);
+    ctx.fillStyle = '#2f62c0'; ctx.fillRect(x + 12, gy - 12, 10, 12); ctx.fillStyle = '#22488f'; ctx.fillRect(x + 12, gy - 9, 10, 1); ctx.fillRect(x + 12, gy - 4, 10, 1);
+  } else if (d.type === 'k' && theme.name === 'ice') {
+    // a snowman with a carrot nose
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x, gy - 12, 14, 12); ctx.fillRect(x + 2, gy - 21, 10, 9); ctx.fillStyle = '#dcefff'; ctx.fillRect(x, gy - 2, 14, 2);
+    ctx.fillStyle = '#111'; ctx.fillRect(x + 4, gy - 18, 1, 1); ctx.fillRect(x + 8, gy - 18, 1, 1); ctx.fillRect(x + 6, gy - 9, 2, 1); ctx.fillRect(x + 6, gy - 6, 2, 1);
+    ctx.fillStyle = '#ff8a2a'; ctx.fillRect(x + 7, gy - 16, 4, 1);
+    ctx.fillStyle = '#e8262e'; ctx.fillRect(x + 2, gy - 13, 10, 2);
   } else if (d.type === 'k') {
     ctx.fillStyle = '#2c2c30'; ctx.fillRect(x - 6, gy - 8, 34, 8); ctx.fillRect(x - 2, gy - 11, 24, 3);
     ctx.fillStyle = '#4e4e55'; ctx.fillRect(x - 4, gy - 8, 30, 2); ctx.fillRect(x, gy - 11, 20, 1);
@@ -1857,6 +2801,77 @@ function drawBackground(ctx, L, cam, time) {
       const ex = ((i * 97 + time * 10 * (1 + i % 3) - cam.x * 0.4) % VW + VW) % VW, ey = VH - ((time * (20 + i % 5 * 8) + i * 53) % VH);
       ctx.fillStyle = i % 2 ? '#ffb020' : '#ff5a10'; ctx.fillRect(Math.round(ex), Math.round(ey), 2, 2);
     }
+  } else if (n === 'ice') {
+    // snowy mountains and falling snow
+    for (let sx = 0; sx < VW; sx += 4) {
+      const wx = sx + cam.x * 0.15, m = ((wx * 0.6) % 160 + 160) % 160, peak = Math.abs(m - 80);   // 80 at a peak, 0 in a valley
+      const h = 90 + peak * 0.9 + Math.sin(wx * 0.013) * 10;
+      const top = Math.round(250 - cam.y * 0.2 - h);
+      ctx.fillStyle = m < 80 ? '#6f8fc0' : '#83a2d0'; ctx.fillRect(sx, top, 4, VH);        // shady and sunny sides
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(sx, top, 4, Math.round(Math.max(0, (peak - 40) * 0.6)));   // snow on the peaks
+    }
+    for (let sx = 0; sx < VW; sx += 4) {
+      const wx = sx + cam.x * 0.4, h = 30 + Math.sin(wx * 0.02) * 14;
+      ctx.fillStyle = '#c8dcf2'; ctx.fillRect(sx, Math.round(230 - cam.y * 0.4 - h), 4, VH);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 60; i++) {
+      const fx = ((i * 71 + Math.sin(time + i) * 12 - cam.x * 0.5) % VW + VW) % VW, fy = (i * 37 + time * (18 + i % 4 * 6)) % VH;
+      ctx.fillRect(Math.round(fx), Math.round(fy), i % 3 ? 1 : 2, i % 3 ? 1 : 2);
+    }
+  } else if (n === 'sky') {
+    // a big sun and fluffy clouds far below
+    ctx.fillStyle = 'rgba(255,240,170,0.6)'; ctx.beginPath(); ctx.arc(380 - cam.x * 0.02, 60, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(380 - cam.x * 0.02, 60, 24, 0, Math.PI * 2); ctx.fill();
+    for (let layer = 0; layer < 2; layer++) {
+      const k = 0.2 + layer * 0.3, base = 210 + layer * 30;
+      for (let i = 0; i < 10; i++) {
+        const cx = ((i * 140 - cam.x * k + time * (3 + layer * 3)) % (VW + 200) + VW + 200) % (VW + 200) - 100;
+        ctx.fillStyle = layer ? '#ffffff' : '#ffe8f4';
+        ctx.fillRect(Math.round(cx), base, 90, 60); ctx.fillRect(Math.round(cx) + 14, base - 14, 50, 14); ctx.fillRect(Math.round(cx) + 30, base - 24, 26, 10);
+      }
+    }
+  } else if (n === 'swamp') {
+    // dark trees, mist and fireflies
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 97 - cam.x * 0.3) % (VW + 60) + VW + 60) % (VW + 60) - 30, h = 120 + (i * 41) % 80;
+      ctx.fillStyle = '#16261c'; ctx.fillRect(Math.round(x), VH - h, 10, h); ctx.fillRect(Math.round(x) - 12, VH - h + 20, 34, 4); ctx.fillRect(Math.round(x) - 12, VH - h + 10, 4, 12);
+    }
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = 'rgba(180,220,190,0.07)'; ctx.fillRect(0, 150 + i * 22 + Math.round(Math.sin(time * 0.5 + i) * 6), VW, 16); }
+    for (let i = 0; i < 26; i++) {
+      const fx = ((i * 89 + Math.sin(time * 0.7 + i) * 20 - cam.x * 0.5) % VW + VW) % VW, fy = 40 + (i * 53) % 180 + Math.sin(time * 1.3 + i * 2) * 8;
+      if (Math.sin(time * 3 + i * 1.7) > 0) { ctx.fillStyle = 'rgba(200,255,120,0.9)'; ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2); }
+    }
+  } else if (n === 'factory') {
+    // turning gears, pipes and puffs of steam
+    for (let i = 0; i < 7; i++) {
+      const gx = ((i * 150 - cam.x * 0.25) % (VW + 150) + VW + 150) % (VW + 150) - 75, gy = 70 + (i * 61) % 120, R = 22 + (i * 13) % 16;
+      const a0 = time * (i % 2 ? 0.6 : -0.6);
+      ctx.fillStyle = '#2a2e38';
+      for (let k = 0; k < 8; k++) { const a = a0 + k * Math.PI / 4; ctx.fillRect(Math.round(gx + Math.cos(a) * R) - 4, Math.round(gy + Math.sin(a) * R) - 4, 8, 8); }
+      ctx.beginPath(); ctx.arc(gx, gy, R - 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1c1f26'; ctx.beginPath(); ctx.arc(gx, gy, R * 0.35, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#262a33'; ctx.fillRect(0, 40 - (cam.y * 0.3 | 0), VW, 6); ctx.fillRect(0, 200, VW, 5);
+    for (let i = 0; i < 8; i++) { const px = ((i * 70 - cam.x * 0.3) % VW + VW) % VW; ctx.fillRect(Math.round(px), 40, 6, 160); }
+    for (let i = 0; i < 12; i++) {
+      const sx = ((i * 83 - cam.x * 0.3) % VW + VW) % VW, k = (time * 0.6 + i * 0.37) % 1;
+      ctx.fillStyle = `rgba(220,225,235,${0.25 * (1 - k)})`; ctx.fillRect(Math.round(sx), Math.round(46 + k * 40), 6 + k * 10, 6 + k * 10);
+    }
+  } else if (n === 'ember') {
+    // a red moon over burning mountains, with ash drifting up
+    ctx.fillStyle = 'rgba(255,90,60,0.25)'; ctx.beginPath(); ctx.arc(110 - cam.x * 0.02, 64, 40, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff7a5a'; ctx.beginPath(); ctx.arc(110 - cam.x * 0.02, 64, 26, 0, Math.PI * 2); ctx.fill();
+    for (let sx = 0; sx < VW; sx += 4) {
+      const wx = sx + cam.x * 0.2, h = 70 + Math.abs(((wx * 0.5) % 140) - 70) + Math.sin(wx * 0.03) * 8;
+      const top = Math.round(260 - h);
+      ctx.fillStyle = '#240a14'; ctx.fillRect(sx, top, 4, VH);
+      if (Math.abs(((wx * 0.5) % 140) - 70) < 3) { ctx.fillStyle = `rgba(255,120,30,${0.5 + 0.3 * Math.sin(time * 3 + wx)})`; ctx.fillRect(sx, top, 4, 6); }
+    }
+    for (let i = 0; i < 40; i++) {
+      const ex = ((i * 67 + Math.sin(time + i) * 10 - cam.x * 0.4) % VW + VW) % VW, ey = VH - ((time * (14 + i % 5 * 6) + i * 41) % VH);
+      ctx.fillStyle = i % 3 ? 'rgba(255,160,60,0.8)' : 'rgba(200,200,200,0.5)'; ctx.fillRect(Math.round(ex), Math.round(ey), 2, 2);
+    }
   } else if (n === 'fortress') {
     for (let i = 0; i < 10; i++) {
       const x = ((i * 120 - cam.x * 0.25) % (VW + 120) + VW + 120) % (VW + 120) - 60, h = 90 + (i * 37) % 70;
@@ -1880,11 +2895,27 @@ function drawTiles(ctx, L, cam, time) {
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const c = L.grid[ty][tx]; if (c === ' ') continue;
     const x = tx * T, y = ty * T;
+    if (c === 'i') { ctx.drawImage(tiles.ice, x, y); continue; }
+    if (c === 'T') {
+      const p = game.player, squash = p && p.sprung && Math.abs(p.cx - x - 8) < 12 ? 1 : 0;
+      ctx.drawImage(tiles.spring, x, y + squash * 2); continue;
+    }
+    if (c === '<' || c === '>') {
+      // a moving belt: the stripes slide the way it carries you
+      ctx.fillStyle = '#202329'; ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = '#4a4f5a'; ctx.fillRect(x, y + 1, T, 5);
+      const off = Math.floor(time * CONFIG.conveyorSpeed / 2) % 6, d = c === '>' ? 1 : -1;
+      ctx.fillStyle = '#ffcf3a';
+      for (let i = -6; i < T + 6; i += 6) { const sx = x + ((i + d * off) % (T + 6) + T + 6) % (T + 6) - 3; if (sx >= x && sx < x + T - 1) ctx.fillRect(sx, y + 2, 2, 3); }
+      ctx.fillStyle = '#6f7787'; ctx.fillRect(x + 2, y + 8, 5, 5); ctx.fillRect(x + 9, y + 8, 5, 5);
+      ctx.fillStyle = '#a7afc0'; ctx.fillRect(x + 4, y + 10, 1, 1); ctx.fillRect(x + 11, y + 10, 1, 1);
+      continue;
+    }
     if (c === '#' || c === '=' || c === 'h') {
       const above = tileAt(L, tx, ty - 1), exposed = !SOLID[above] && above !== 'C';
       let img;
       if (th.bricks || c === '=') img = exposed ? tiles.brickTop : tiles.brick;
-      else if (c === 'h' && exposed) img = tiles.honeyTop;
+      else if (c === 'h' && exposed) img = th.mud ? tiles.mudTop : tiles.honeyTop;
       else img = exposed ? tiles.top[(tx + ty) & 1] : tiles.fill[(tx * 7 + ty * 3) & 1];
       ctx.drawImage(img, x, y);
       ctx.fillStyle = th.edge;
@@ -1914,14 +2945,16 @@ function drawTiles(ctx, L, cam, time) {
       }
       ctx.fillStyle = dk; ctx.fillRect(x, up ? y + T - 1 : y, T, 1);
     } else if (c === 'L') {
+      // lava, or icy water / swamp goo / molten metal, coloured by the level's theme
+      const [deep, mid, surf, spark] = th.liquid || ['#c42a0a', '#ff5a10', '#ffb020', '#ffe14a'];
       const surface = tileAt(L, tx, ty - 1) !== 'L';
-      ctx.fillStyle = '#c42a0a'; ctx.fillRect(x, y, T, T);
-      ctx.fillStyle = '#ff5a10'; ctx.fillRect(x, y + (surface ? 4 : 0), T, surface ? 6 : 5);
+      ctx.fillStyle = deep; ctx.fillRect(x, y, T, T);
+      ctx.fillStyle = mid; ctx.fillRect(x, y + (surface ? 4 : 0), T, surface ? 6 : 5);
       if (surface) {
-        for (let i = 0; i < T; i += 2) { const hh = 2 + Math.round(Math.sin(time * 4 + (tx * T + i) * 0.3) * 1.5); ctx.fillStyle = '#ffb020'; ctx.fillRect(x + i, y + 5 - hh, 2, hh + 1); }
-        if ((Math.floor(time * 2) + tx) % 5 === 0) { ctx.fillStyle = '#ffe14a'; ctx.fillRect(x + 6, y + 1, 3, 3); }
+        for (let i = 0; i < T; i += 2) { const hh = 2 + Math.round(Math.sin(time * 4 + (tx * T + i) * 0.3) * 1.5); ctx.fillStyle = surf; ctx.fillRect(x + i, y + 5 - hh, 2, hh + 1); }
+        if ((Math.floor(time * 2) + tx) % 5 === 0) { ctx.fillStyle = spark; ctx.fillRect(x + 6, y + 1, 3, 3); }
       }
-      ctx.fillStyle = '#ff8a2a'; ctx.fillRect(x + ((tx * 5 + Math.floor(time * 3)) % 12), y + 11, 3, 1);
+      ctx.fillStyle = surf; ctx.fillRect(x + ((tx * 5 + Math.floor(time * 3)) % 12), y + 11, 3, 1);
     }
   }
 }
@@ -1937,10 +2970,20 @@ function drawWorld(ctx, L, cam, time, player) {
   for (const pf of L.platforms) pf.draw(ctx, L.theme);
   for (const t of L.traps) t.draw(ctx);
   for (const f of L.flags) f.draw(ctx);
-  if (L.boss) { L.boss.drawWarnings(ctx); L.boss.draw(ctx); if (L.boss.state !== 'sleep') drawGrabMarkers(ctx, L.boss); }
-  for (const e of L.enemies) if (!e.dead && e.x > cam.x - 40 && e.x < cam.x + VW + 40) e.draw(ctx);
+  if (L.boss) { L.boss.drawWarnings(ctx); L.boss.draw(ctx); if (L.boss.state !== 'sleep' && L.boss.state !== 'defeated') drawGrabMarkers(ctx, L.boss); }
+  for (const e of L.enemies) if (!e.dead && e.x > cam.x - 40 && e.x < cam.x + VW + 40) {
+    e.draw(ctx);
+    if (e.frozen > 0) {   // frozen solid by Ice Blast
+      ctx.fillStyle = 'rgba(180,235,255,0.55)'; ctx.fillRect(Math.round(e.x) - 2, Math.round(e.y) - 2, e.w + 4, e.h + 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(Math.round(e.x) - 1, Math.round(e.y) - 2, 3, 1); ctx.fillRect(Math.round(e.x) + e.w - 2, Math.round(e.y) + 2, 1, 3);
+    }
+  }
+  if (player) drawPowerAura(ctx, player, 'back');
   if (player) drawJohn(ctx, player);
+  if (player) drawPowerAura(ctx, player, 'front');
   if (game.level === L) {
+    for (const cn of game.coins) cn.draw(ctx);
+    for (const fx of game.effects) drawEffect(ctx, fx);
     for (const s of game.enemyShots) s.draw(ctx);
     for (const s of game.bossShots) s.draw(ctx);
     for (const pr of game.projectiles) pr.draw(ctx);
@@ -1971,12 +3014,73 @@ function drawGate(ctx, L) {
   }
 }
 function drawGrabMarkers(ctx, boss) {
-  // Small red arrows on the arena walls show the "too high" line for the sky grab.
-  const y = Math.round(boss.floorY - boss.cfg.grabHeight * T);
-  ctx.fillStyle = boss.grabCd > 0 ? 'rgba(255,90,90,0.35)' : 'rgba(255,90,90,0.8)';
+  // Small red arrows on the arena walls show the "too high" line (sky grab, or the Fire Wolf's Sky Spray).
+  const y = Math.round(boss.highY());
+  ctx.fillStyle = !boss.highReady() ? 'rgba(255,90,90,0.35)' : 'rgba(255,90,90,0.8)';
   for (const x of [boss.leftX + 2, boss.rightX - 8]) { ctx.fillRect(x, y, 6, 2); ctx.fillRect(x + 2, y - 2, 2, 6); }
   ctx.fillStyle = 'rgba(255,90,90,0.18)';
   for (let x = boss.leftX + 12; x < boss.rightX - 12; x += 10) ctx.fillRect(x, y, 4, 1);
+}
+
+// Skin power effects around John
+function drawPowerAura(ctx, p, layer) {
+  if (p.dead || p.powerT <= 0) return;
+  const id = p.skin.id, cx = Math.round(p.cx), cy = Math.round(p.y + 11), t = game.realTime;
+  const fading = p.powerT < 1 && Math.floor(t * 10) % 2;   // blinks when about to run out
+  if (id === 'knight' && layer === 'front' && !fading) {
+    ctx.strokeStyle = 'rgba(200,230,255,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(160,210,255,0.22)'; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(cx - 9, cy - 11, 4, 2); ctx.fillRect(cx - 11, cy - 8, 2, 3);
+  }
+  if (id === 'golden' && layer === 'back' && !fading) {
+    const cols = ['#ff5a5a', '#ffe14a', '#7cf27e', '#5fd6ff', '#9b5cff'];
+    ctx.fillStyle = cols[Math.floor(t * 12) % cols.length]; ctx.globalAlpha = 0.5;
+    ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y) - 3, p.w + 6, p.h + 6); ctx.globalAlpha = 1;
+  }
+  if (id === 'speedy' && layer === 'back' && Math.abs(p.vx) > 20) {
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(p.x) - p.face * (8 + i * 5) + (p.face > 0 ? 0 : p.w), Math.round(p.y) + 5 + i * 5, 6, 1);
+  }
+}
+function drawEffect(ctx, fx) {
+  if (fx.kind === 'ring') {
+    const k = 1 - fx.life / 0.5;
+    ctx.globalAlpha = Math.max(0, fx.life / 0.5);
+    ctx.strokeStyle = '#d2f6ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(fx.x, fx.y, fx.max * k, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.fillRect(Math.round(fx.x + Math.cos(a) * fx.max * k) - 1, Math.round(fx.y + Math.sin(a) * fx.max * k) - 1, 3, 3); }
+    ctx.globalAlpha = 1;
+  } else if (fx.kind === 'bolt') {
+    ctx.globalAlpha = Math.min(1, fx.life / 0.2);
+    let px = fx.x, s = fx.seed + Math.floor(game.realTime * 30);
+    for (let y = game.cam.y - 10; y < fx.y; y += 8) {
+      s = (s * 9301 + 49297) % 233280; const nx = fx.x + (s / 233280) * 14 - 7;
+      ctx.fillStyle = 'rgba(255,240,120,0.6)'; ctx.fillRect(Math.round(Math.min(px, nx)) - 3, Math.round(y), Math.round(Math.abs(nx - px)) + 7, 9);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(Math.min(px, nx)) - 1, Math.round(y), Math.round(Math.abs(nx - px)) + 3, 8);
+      px = nx;
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+// Small icons for each power (on the POWER button, the HUD and the skin screen)
+function drawPowerIcon(ctx, id, cx, cy, r, bright) {
+  ctx.save(); ctx.translate(cx, cy); ctx.globalAlpha *= bright ? 1 : 0.6;
+  const poly = (pts, col) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * r, y * r) : ctx.moveTo(x * r, y * r))); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); };
+  if (id === 'speedy') { poly([[-0.9, -0.6], [0.1, 0], [-0.9, 0.6]], '#ff6a6a'); poly([[-0.1, -0.6], [0.9, 0], [-0.1, 0.6]], '#ffffff'); }
+  else if (id === 'ninja') { for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); poly([[0, -1], [0.25, -0.25], [-0.25, -0.25]], '#c8c8ff'); } ctx.beginPath(); ctx.arc(0, 0, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = '#26264a'; ctx.fill(); }
+  else if (id === 'frost') { ctx.strokeStyle = '#d2f6ff'; ctx.lineWidth = Math.max(2, r * 0.18); ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.stroke(); ctx.rotate(Math.PI / 3); } }
+  else if (id === 'knight') { poly([[-0.8, -0.8], [0.8, -0.8], [0.8, 0.1], [0, 1], [-0.8, 0.1]], '#c9ced8'); poly([[-0.15, -0.6], [0.15, -0.6], [0.15, 0.6], [-0.15, 0.6]], '#e8262e'); }
+  else if (id === 'thunder') poly([[0.2, -1], [-0.6, 0.15], [-0.05, 0.15], [-0.25, 1], [0.6, -0.2], [0.05, -0.2]], '#ffe14a');
+  else if (id === 'golden') { const pts = []; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? 0.45 : 1; pts.push([Math.cos(a) * k, Math.sin(a) * k]); } poly(pts, '#ffe14a'); }
+  ctx.restore();
+}
+// A skin's John drawn big, for the skin screen (pixel art scaled up)
+const skinPreviewCache = {};
+function skinPreview(id) {
+  if (skinPreviewCache[id]) return skinPreviewCache[id];
+  const c = makeCanvas(26, 28), g = c.getContext('2d');
+  drawJohn(g, { x: 8, y: 5, w: 10, h: 22, face: 1, onGround: true, grabbed: false, vx: 0, anim: 0, punchT: 0, inv: 0, dead: false, skin: skinById(id) });
+  return (skinPreviewCache[id] = c);
 }
 
 // =====================================================================
@@ -2026,19 +3130,20 @@ function iconButton(ctx, x, y, kind, action) {
 const game = {
   state: 'title', sel: 0, buttons: [], mouse: null, time: 0, realTime: 0,
   levelIndex: 0, level: null, player: null, titleLevel: null,
-  projectiles: [], enemyShots: [], bossShots: [], particles: [], texts: [], confetti: [],
+  projectiles: [], enemyShots: [], bossShots: [], particles: [], texts: [], confetti: [], coins: [], effects: [],
   checkpoint: null, cam: { x: 0, y: 0 }, shake: 0, flash: 0, banner: 0, bossHint: 0, completeT: 0, victoryT: 0,
-  script: null, testMode: false,
-  stats: { deaths: [], damageTaken: [], defeated: 0 },
+  script: null, testMode: false, levelCoins: 0, coinFlash: 0, victoryFor: null,
+  skinSel: 0, skinsFrom: 'title', skinMsg: '', skinMsgT: 0,
+  stats: newStats(),
 
   startLevel(i) {
     this.levelIndex = i;
     this.level = parseLevel(i);
     const L = this.level;
-    this.player = new Player(L.start.x, L.start.y);
+    this.player = new Player(L.start.x, L.start.y, Store.data.skin);
     this.checkpoint = { x: L.start.x, y: L.start.y };
-    this.projectiles = []; this.enemyShots = []; this.bossShots = []; this.particles = []; this.texts = [];
-    this.time = 0; this.banner = 3; this.bossHint = 0; this.state = 'playing'; this.shake = 0;
+    this.projectiles = []; this.enemyShots = []; this.bossShots = []; this.particles = []; this.texts = []; this.coins = []; this.effects = [];
+    this.time = 0; this.banner = 3; this.bossHint = 0; this.state = 'playing'; this.shake = 0; this.levelCoins = 0;
     this.snapCamera();
   },
   respawn() {
@@ -2059,26 +3164,37 @@ const game = {
     const L = this.level;
     L.boss.wake(); this.setGate(true); this.bossHint = 6;
   },
+  // Coins are saved the moment they drop; the flying coins only show them arriving.
+  dropCoins(x, y, n) {
+    if (n <= 0) return;
+    Store.addCoins(n); this.stats.coins += n; this.levelCoins += n;
+    const pieces = Math.min(n, 12);
+    for (let i = 0; i < pieces; i++) this.coins.push(new Coin(x, y, Math.floor(n / pieces) + (i < n % pieces ? 1 : 0)));
+  },
+  coinsShown() { return Store.data.coins - this.coins.reduce((a, c) => a + c.value, 0); },   // the counter goes up as coins reach John
   completeLevel() {
-    this.state = 'complete'; this.completeT = 2.6;
+    this.state = 'complete'; this.completeT = 2.6; this.coins = [];
     Store.data.unlocked = Math.max(Store.data.unlocked, Math.min(LEVELS.length, this.levelIndex + 2)); Store.save();
     Sound.play('door');
   },
-  victory() {
-    this.state = 'victory'; this.victoryT = 0; this.sel = 0; this.confetti = [];
-    Store.data.unlocked = LEVELS.length; Store.data.beaten = true; Store.save();
+  victory(boss) {
+    this.state = 'victory'; this.victoryT = 0; this.sel = 0; this.confetti = []; this.coins = [];
+    this.victoryFor = boss ? boss.id : 'ironArmour';
+    if (!Store.data.bosses.includes(this.victoryFor)) Store.data.bosses.push(this.victoryFor);
+    if (this.victoryFor === 'ironArmour') Store.data.beaten = true;
+    Store.data.unlocked = Math.max(Store.data.unlocked, Math.min(LEVELS.length, this.levelIndex + 2)); Store.save();
     Sound.play('victory');
   },
   pause() { if (this.state === 'playing') { this.state = 'paused'; this.sel = 0; } },
   controls() {
     if (this.script) {
       const s = this.script;
-      const c = { dir: s.dir || 0, jumpPressed: !!s.jumpPressed, jumpHeld: s.jumpHeld !== undefined ? !!s.jumpHeld : !!s.jumpPressed, punchPressed: !!s.punchPressed, firePressed: !!s.firePressed };
-      s.jumpPressed = false; s.punchPressed = false; s.firePressed = false;
+      const c = { dir: s.dir || 0, jumpPressed: !!s.jumpPressed, jumpHeld: s.jumpHeld !== undefined ? !!s.jumpHeld : !!s.jumpPressed, punchPressed: !!s.punchPressed, firePressed: !!s.firePressed, powerPressed: !!s.powerPressed };
+      s.jumpPressed = false; s.punchPressed = false; s.firePressed = false; s.powerPressed = false;
       return c;
     }
     // a key tapped between two frames still counts for one step
-    return { dir: (isDown('right') || wasPressed('right') ? 1 : 0) - (isDown('left') || wasPressed('left') ? 1 : 0), jumpPressed: wasPressed('jump'), jumpHeld: isDown('jump'), punchPressed: wasPressed('punch'), firePressed: wasPressed('fire') };
+    return { dir: (isDown('right') || wasPressed('right') ? 1 : 0) - (isDown('left') || wasPressed('left') ? 1 : 0), jumpPressed: wasPressed('jump'), jumpHeld: isDown('jump'), punchPressed: wasPressed('punch'), firePressed: wasPressed('fire'), powerPressed: wasPressed('power') };
   },
   snapCamera() {
     const p = this.player, L = this.level;
@@ -2086,11 +3202,29 @@ const game = {
     this.cam.y = clamp(p.y - VH * 0.55, 0, Math.max(0, L.h * T - VH));
   },
 
+  // ---- Skins screen ----
+  openSkins(from) { this.skinsFrom = from; this.state = 'skins'; this.skinSel = Math.max(0, SKINS.findIndex((s) => s.id === Store.data.skin)); this.skinMsg = ''; },
+  closeSkins() { this.state = this.skinsFrom; this.sel = 0; },
+  skinAction(i = this.skinSel) {
+    const s = SKINS[i];
+    if (Store.owns(s.id)) {
+      if (Store.data.skin !== s.id) { Store.wear(s.id); Sound.play('flag'); this.skinMsg = `You are wearing ${s.name}!`; this.skinMsgT = 2; }
+    } else if (Store.buy(s.id)) {
+      Sound.play('buy'); this.skinMsg = `You bought ${s.name}!`; this.skinMsgT = 2.5;
+      burst(VW / 2, 120, 1, ['#ffe14a'], 1);
+    } else {
+      Sound.play('nope'); this.skinMsg = `You need ${skinCost(s) - Store.data.coins} more coins. Defeat enemies to get coins!`; this.skinMsgT = 2.5;
+      return;
+    }
+    if (this.player) { this.player.skin = skinById(Store.data.skin); this.player.powerCd = 0; this.player.powerT = 0; }
+  },
+
   // ---- Menus: one list of items per screen, used by keyboard and mouse ----
   menuItems() {
     if (this.state === 'title') return [
       { label: Store.data.unlocked > 1 ? `Play (Level ${Store.data.unlocked})` : 'Play', action: () => this.startLevel(Store.data.unlocked - 1) },
       { label: 'Level select', action: () => { this.state = 'select'; this.sel = Store.data.unlocked - 1; } },
+      { label: 'Skins', action: () => this.openSkins('title') },
       { label: Sound.muted ? 'Sound: Off' : 'Sound: On', action: () => Sound.setMuted(!Sound.muted) },
     ];
     if (this.state === 'select') return LEVELS.map((lv, i) => ({ label: lv.name, level: i, locked: i >= Store.data.unlocked, action: () => { if (i < Store.data.unlocked) this.startLevel(i); else Sound.play('nope'); } }))
@@ -2098,13 +3232,18 @@ const game = {
     if (this.state === 'paused') return [
       { label: 'Resume', action: () => { this.state = 'playing'; } },
       { label: 'Back to last flag', action: () => { this.state = 'playing'; this.respawn(); } },
+      { label: 'Skins', action: () => this.openSkins('paused') },
       { label: 'Level select', action: () => { this.state = 'select'; this.sel = this.levelIndex; } },
       { label: 'Title screen', action: () => { this.state = 'title'; this.sel = 0; } },
     ];
-    if (this.state === 'victory') return [
-      { label: 'Level select', action: () => { this.state = 'select'; this.sel = 0; } },
-      { label: 'Title screen', action: () => { this.state = 'title'; this.sel = 0; } },
-    ];
+    if (this.state === 'victory') {
+      const items = [];
+      if (this.levelIndex + 1 < LEVELS.length) items.push({ label: `Next: Level ${this.levelIndex + 2}`, action: () => this.startLevel(this.levelIndex + 1) });
+      items.push({ label: 'Skins', action: () => this.openSkins('victory') });
+      items.push({ label: 'Level select', action: () => { this.state = 'select'; this.sel = 0; } });
+      items.push({ label: 'Title screen', action: () => { this.state = 'title'; this.sel = 0; } });
+      return items;
+    }
     return [];
   },
   menuInput() {
@@ -2127,10 +3266,16 @@ const game = {
 
   update(dt) {
     this.realTime += dt;
+    if (this.skinMsgT > 0) this.skinMsgT -= dt;
     if (wasPressed('mute')) Sound.setMuted(!Sound.muted);
     if (this.state === 'title' || this.state === 'select') {
       if (this.state === 'select' && wasPressed('pause')) { this.state = 'title'; this.sel = 0; return; }
       this.menuInput();
+    } else if (this.state === 'skins') {
+      if (wasPressed('pause')) { this.closeSkins(); return; }
+      if (wasPressed('left') || wasPressed('up')) { this.skinSel = (this.skinSel + SKINS.length - 1) % SKINS.length; Sound.play('click'); }
+      if (wasPressed('right') || wasPressed('down')) { this.skinSel = (this.skinSel + 1) % SKINS.length; Sound.play('click'); }
+      if (wasPressed('confirm')) this.skinAction();
     } else if (this.state === 'playing') {
       if (wasPressed('pause')) { this.pause(); return; }
       this.updateWorld(dt);
@@ -2160,15 +3305,17 @@ const game = {
     for (const f of L.flags) f.update(dt);
     p.update(dt, this.controls());
     if (this.state !== 'playing' || this.level !== L) return;   // respawn or level change inside update
-    for (const e of L.enemies) if (!e.dead && Math.abs(e.x - p.x) < 640) e.update(dt);
+    for (const e of L.enemies) if (!e.dead && Math.abs(e.x - p.x) < 640) { if (e.frozen > 0) { e.frozen -= dt; e.flash = 0; } else e.update(dt); }
     if (L.boss) L.boss.update(dt);
     for (const pr of this.projectiles) pr.update(dt);
     for (const s of this.enemyShots) s.update(dt);
     for (const s of this.bossShots) s.update(dt);
+    for (const c of this.coins) c.update(dt, p);
     if (!p.dead && !p.grabbed) this.interactions(L, p);
     this.projectiles = this.projectiles.filter((x) => !x.dead);
     this.enemyShots = this.enemyShots.filter((x) => !x.dead);
     this.bossShots = this.bossShots.filter((x) => !x.dead);
+    this.coins = this.coins.filter((x) => !x.dead);
     this.updateEffects(dt);
     // camera follows John
     let tx = clamp(p.cx - VW / 2 + p.face * 24, 0, L.w * T - VW);
@@ -2178,21 +3325,32 @@ const game = {
     this.cam.y += (ty - this.cam.y) * Math.min(1, dt * 6);
   },
   interactions(L, p) {
-    for (const e of L.enemies) if (!e.dead && overlap(p, e)) p.hurt(e.damage, e.cx);
+    const star = p.powerOn('golden');
+    for (const e of L.enemies) if (!e.dead && overlap(p, e)) {
+      if (star) e.hurt(e.hp, p.cx);                  // Star Power: one touch defeats them
+      else if (e.frozen <= 0) p.hurt(e.damage, e.cx); // frozen enemies can't hurt
+    }
     if (p.punchT > 0) {
       const pb = p.punchBox();
       for (const e of L.enemies) if (!e.dead && !p.punchHits.has(e) && overlap(pb, e)) { p.punchHits.add(e); e.hurt(CONFIG.punchDamage, p.cx); }
       for (const s of this.enemyShots) if (overlap(pb, s)) { s.dead = true; burst(s.x + 3, s.y + 3, 6, ['#ffffff', '#ff5050'], 60); }
+      for (const s of this.bossShots) if (s.punchable && !s.dead && overlap(pb, s.box)) s.pop();
       if (L.boss && L.boss.hittable() && !p.punchHits.has(L.boss) && overlap(pb, L.boss.box)) { p.punchHits.add(L.boss); L.boss.hurt(CONFIG.punchDamage, 'punch'); }
     }
     for (const pr of this.projectiles) {
       if (pr.dead) continue;
       for (const e of L.enemies) if (!e.dead && overlap(pr, e)) { e.hurt(CONFIG.fireballDamage, pr.x); pr.pop(); break; }
+      for (const s of this.bossShots) if (!pr.dead && s.punchable && !s.dead && overlap(pr, s.box)) { s.pop(); pr.pop(); }
       if (!pr.dead && L.boss && L.boss.hittable() && overlap(pr, L.boss.box)) { L.boss.hurt(CONFIG.fireballDamage, 'fire'); Sound.play('boom'); pr.pop(); }
+    }
+    if (star && L.boss && L.boss.hittable() && (p.starHitT || 0) <= this.time) {
+      const b = L.boss.box;
+      if (overlap(p, { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 })) { L.boss.hurt(CONFIG.skins.golden.bossDamage, 'star'); p.starHitT = this.time + 0.6; }
     }
     for (const s of this.enemyShots) if (!s.dead && overlap(p, s)) { if (p.hurt(CONFIG.enemyDamage, s.x)) s.dead = true; }
     for (const t of L.traps) { const b = t.hurtBox(); if (b && overlap(p, b) && p.hurt(CONFIG.trapDamage, t.knockX) && t.onHit) t.onHit(); }
-    for (const s of this.bossShots) if (!s.dead && s.hits(p)) p.hurt(CONFIG.bossDamage, s.knockX);
+    const bossDmg = L.boss ? L.boss.damage : CONFIG.bossDamage;
+    for (const s of this.bossShots) if (!s.dead && s.hits(p)) p.hurt(bossDmg, s.knockX);
     for (const f of L.flags) if (!f.active && overlap(p, f.box)) {
       f.active = true; this.checkpoint = f.respawnPoint();
       addText(f.x, f.baseY - 60, 'Checkpoint!', '#ffe14a', 9);
@@ -2208,8 +3366,11 @@ const game = {
     if (this.particles.length > 600) this.particles.splice(0, this.particles.length - 600);
     for (const t of this.texts) { t.y -= 18 * dt; t.life -= dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
+    for (const fx of this.effects) fx.life -= dt;
+    this.effects = this.effects.filter((fx) => fx.life > 0);
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt);
     if (this.flash > 0) this.flash = Math.max(0, this.flash - dt);
+    if (this.coinFlash > 0) this.coinFlash = Math.max(0, this.coinFlash - dt);
   },
   updateCelebration(dt) {
     const colors = ['#ff3b3b', '#ffe14a', '#3ad0ff', '#7cf27e', '#ff6aa8', '#ffffff', '#9b5cff'];
@@ -2246,15 +3407,24 @@ const game = {
     if (inWorld && this.state !== 'victory') this.drawHUD(ctx);
     if (this.state === 'title') this.drawTitle(ctx);
     else if (this.state === 'select') this.drawSelect(ctx);
+    else if (this.state === 'skins') this.drawSkins(ctx);
     else if (this.state === 'paused') this.drawPause(ctx);
     else if (this.state === 'complete') this.drawComplete(ctx);
     else if (this.state === 'victory') this.drawVictory(ctx);
     iconButton(ctx, VW - 26, 6, 'mute', () => Sound.setMuted(!Sound.muted));
     if (this.state === 'playing') iconButton(ctx, VW - 50, 6, 'pause', () => this.pause());
   },
+  drawCoinCount(ctx, x, y, n) {
+    // a coin and the number of coins, right-aligned to x
+    const s = String(n);
+    ctx.font = `bold 10px ${FONT}`; const w = ctx.measureText(s).width;
+    roundRect(ctx, x - w - 22, y - 8, w + 26, 16, 5, 'rgba(10,16,32,0.7)', this.coinFlash > 0 ? '#ffe14a' : null);
+    ctx.save(); ctx.translate(x - w - 13, y); ctx.scale(1.4, 1.4); drawCoin(ctx, 0, 0, 0); ctx.restore();
+    txt(ctx, s, x - 2, y + 0.5, 10, '#ffe14a', 'right');
+  },
   drawHUD(ctx) {
-    const p = this.player, L = this.level;
-    roundRect(ctx, 5, 5, 136, 50, 6, 'rgba(10,16,32,0.65)');
+    const p = this.player, L = this.level, hasPower = !!p.skin.power;
+    roundRect(ctx, 5, 5, 136, hasPower ? 64 : 50, 6, 'rgba(10,16,32,0.65)');
     // health
     const hw = 96, ratio = p.hp / CONFIG.maxHealth;
     txt(ctx, 'JOHN', 10, 15, 8, '#ffe14a');
@@ -2277,11 +3447,21 @@ const game = {
     ctx.fillStyle = p.fireCd <= 0 ? (Math.floor(this.realTime * 4) % 2 ? '#ffb020' : '#ff7a1a') : '#b8561a';
     ctx.fillRect(39, 40, Math.round(56 * k), 6);
     txt(ctx, p.fireCd <= 0 ? 'READY!' : `${Math.ceil(p.fireCd)}s`, 100, 43.5, 7, p.fireCd <= 0 ? '#ffe14a' : '#ffffff');
+    // skin power meter
+    if (hasPower) {
+      txt(ctx, 'POWER', 10, 57, 7, '#d8b8ff');
+      const full = p.powerRecharge(), busy = p.powerT > 0, kp = busy ? p.powerT / (CONFIG.skins[p.skin.id].time || 1) : 1 - p.powerCd / full;
+      roundRect(ctx, 38, 53, 58, 8, 2, '#1e1030', '#000');
+      ctx.fillStyle = busy ? '#ffffff' : p.powerCd <= 0 ? (Math.floor(this.realTime * 4) % 2 ? '#c58aff' : '#9b5cff') : '#6a3aa8';
+      ctx.fillRect(39, 54, Math.round(56 * clamp(kp, 0, 1)), 6);
+      txt(ctx, busy ? 'ON!' : p.powerCd <= 0 ? 'READY!' : `${Math.ceil(p.powerCd)}s`, 100, 57.5, 7, p.powerCd <= 0 || busy ? '#e8d0ff' : '#ffffff');
+    }
+    this.drawCoinCount(ctx, VW - 8, 38, this.coinsShown());
     // level name
     txt(ctx, `Level ${this.levelIndex + 1}: ${L.def.name}`, VW / 2, 12, 9, '#ffffff', 'center');
     // hint
     let hint = null;
-    if (this.bossHint > 0) hint = 'Dodge his attacks, then punch him while he rests (his chest glows green). Fireballs always hurt him. Stay low or he may grab you!';
+    if (this.bossHint > 0 && L.boss) hint = L.boss.hint;
     else { const px = p.x / T; for (const h of L.def.hints) if (px >= h.x && px < h.x + 14) hint = (TouchUI.shown && h.touch) || h.text; }
     if (hint && this.banner <= 1.2) {
       const lines = wrapText(ctx, hint, 180, 9);
@@ -2295,10 +3475,10 @@ const game = {
       roundRect(ctx, bx - 6, by - 14, bw + 12, 32, 6, 'rgba(10,16,32,0.75)', '#ff5050');
       txt(ctx, b.name, VW / 2, by - 5, 10, '#ff6a6a', 'center');
       roundRect(ctx, bx, by + 2, bw, 10, 3, '#2a0c0c', '#000');
-      ctx.fillStyle = b.hp > b.cfg.health / 2 ? '#ff3b3b' : '#ff7a1a';
-      ctx.fillRect(bx + 1, by + 3, Math.round((bw - 2) * b.hp / b.cfg.health), 8);
-      txt(ctx, `${b.hp}/${b.cfg.health}`, VW / 2, by + 7.5, 7, '#ffffff', 'center');
-      if (b.hittable()) txt(ctx, b.vulnerableRest() ? 'OPEN: punch him!' : 'Armour up: dodge!', bx + bw + 2, by - 5, 7, b.vulnerableRest() ? '#7cf27e' : '#a7afc6', 'right');
+      ctx.fillStyle = b.hp > b.maxHp / 2 ? '#ff3b3b' : (b.id === 'fireWolf' ? '#3a86ff' : '#ff7a1a');
+      ctx.fillRect(bx + 1, by + 3, Math.round((bw - 2) * b.hp / b.maxHp), 8);
+      txt(ctx, `${b.hp}/${b.maxHp}`, VW / 2, by + 7.5, 7, '#ffffff', 'center');
+      if (b.hittable()) txt(ctx, b.vulnerableRest() ? 'OPEN: punch him!' : (b.id === 'fireWolf' ? 'Too hot: dodge!' : 'Armour up: dodge!'), bx + bw + 2, by - 5, 7, b.vulnerableRest() ? '#7cf27e' : '#a7afc6', 'right');
     }
     // level banner
     if (this.banner > 0) {
@@ -2312,73 +3492,114 @@ const game = {
   },
   drawTitle(ctx) {
     const bob = Math.sin(this.realTime * 2) * 2;
-    txt(ctx, "JOHN'S OBBY", VW / 2, 42 + bob, 40, '#ffe14a', 'center', '#7a2a00');
-    txt(ctx, 'Aliens, bugs and one giant iron gorilla!', VW / 2, 72, 11, '#ffffff', 'center');
+    txt(ctx, "JOHN'S OBBY", VW / 2, 34 + bob, 38, '#ffe14a', 'center', '#7a2a00');
+    txt(ctx, 'Aliens, bugs, an iron gorilla and a fire wolf!', VW / 2, 62, 11, '#ffffff', 'center');
     const items = this.menuItems();
-    items.forEach((it, i) => button(ctx, { x: VW / 2 - 70, y: 88 + i * 28, w: 140, h: 22, label: it.label, action: it.action }, this.sel === i));
-    roundRect(ctx, 30, 178, VW - 60, 84, 8, 'rgba(10,16,32,0.8)', '#5fd6ff');
-    txt(ctx, 'CONTROLS', VW / 2, 189, 9, '#5fd6ff', 'center');
+    items.forEach((it, i) => button(ctx, { x: VW / 2 - 142 + (i % 2) * 144, y: 76 + Math.floor(i / 2) * 26, w: 140, h: 22, label: it.label, action: it.action }, this.sel === i));
+    this.drawCoinCount(ctx, VW - 34, 16, Store.data.coins);
+    roundRect(ctx, 30, 130, VW - 60, 132, 8, 'rgba(10,16,32,0.8)', '#5fd6ff');
+    txt(ctx, 'CONTROLS', VW / 2, 141, 9, '#5fd6ff', 'center');
     const rows = TouchUI.shown ? [
       ['◀  ▶', 'Move (slide your thumb to turn round)'],
       ['JUMP', 'Tap again in the air: up to 10 jumps!'],
       ['PUNCH', 'Punch'],
       ['FIRE', 'Fireball (recharges in 20 seconds)'],
+      ['POWER', 'Your skin\'s special power (buy skins with coins)'],
       ['❚❚ at the top', 'Pause'],
     ] : [
       ['← →  or  A D', 'Move'],
       ['Space, W or ↑', 'Jump (up to 10 times in the air!)'],
       ['J or X', 'Punch'],
       ['K or C', 'Fireball (recharges in 20 seconds)'],
+      ['L or V', 'Your skin\'s special power (buy skins with coins)'],
       ['P or Esc', 'Pause'],
     ];
-    rows.forEach(([k, v], i) => { txt(ctx, k, VW / 2 - 12, 202 + i * 12, 9, '#ffe14a', 'right'); txt(ctx, v, VW / 2 + 2, 202 + i * 12, 9, '#ffffff', 'left'); });
+    rows.forEach(([k, v], i) => { txt(ctx, k, VW / 2 - 52, 156 + i * 14, 9, '#ffe14a', 'right'); txt(ctx, v, VW / 2 - 40, 156 + i * 14, 9, '#ffffff', 'left'); });
+    txt(ctx, 'Defeat enemies to get coins, then spend them on skins!', VW / 2, 249, 8, '#bfe8ff', 'center');
   },
   drawSelect(ctx) {
-    txt(ctx, 'Choose a level', VW / 2, 34, 22, '#ffe14a', 'center', '#7a2a00');
-    const items = this.menuItems();
-    const cw = 82, gap = 8, x0 = VW / 2 - (5 * cw + 4 * gap) / 2;
+    txt(ctx, 'Choose a level', VW / 2, 28, 20, '#ffe14a', 'center', '#7a2a00');
+    const items = this.menuItems(), n = LEVELS.length;
+    const cw = 82, ch = 76, gap = 8, perRow = 5, x0 = VW / 2 - (perRow * cw + (perRow - 1) * gap) / 2;
     LEVELS.forEach((lv, i) => {
-      const x = x0 + i * (cw + gap), y = 70, locked = i >= Store.data.unlocked, sel = this.sel === i;
-      const b = { x, y, w: cw, h: 110, action: items[i].action };
-      const hover = this.mouse && this.mouse.x > x && this.mouse.x < x + cw && this.mouse.y > y && this.mouse.y < y + 110;
-      roundRect(ctx, x, y + 3, cw, 110, 8, 'rgba(0,0,0,0.4)');
-      roundRect(ctx, x, y, cw, 110, 8, locked ? '#3a3f4e' : THEMES[lv.theme].card, sel || hover ? '#ffe14a' : '#0e1a33');
-      if (sel || hover) { ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 3; roundRect(ctx, x - 2, y - 2, cw + 4, 114, 9, null, null); ctx.stroke(); }
-      txt(ctx, String(i + 1), x + cw / 2, y + 28, 30, locked ? '#8a8f9e' : '#ffffff', 'center');
-      wrapText(ctx, lv.name, cw - 10, 10).forEach((ln, k) => txt(ctx, ln, x + cw / 2, y + 62 + k * 12, 10, locked ? '#8a8f9e' : '#ffffff', 'center'));
+      const x = x0 + (i % perRow) * (cw + gap), y = 48 + Math.floor(i / perRow) * (ch + 8), locked = i >= Store.data.unlocked, sel = this.sel === i;
+      const b = { x, y, w: cw, h: ch, action: items[i].action };
+      const hover = this.mouse && this.mouse.x > x && this.mouse.x < x + cw && this.mouse.y > y && this.mouse.y < y + ch;
+      roundRect(ctx, x, y + 3, cw, ch, 8, 'rgba(0,0,0,0.4)');
+      roundRect(ctx, x, y, cw, ch, 8, locked ? '#3a3f4e' : THEMES[lv.theme].card, sel || hover ? '#ffe14a' : '#0e1a33');
+      if (sel || hover) { ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 3; roundRect(ctx, x - 2, y - 2, cw + 4, ch + 4, 9, null, null); ctx.stroke(); }
+      txt(ctx, String(i + 1), x + cw / 2, y + 20, 24, locked ? '#8a8f9e' : '#ffffff', 'center');
+      wrapText(ctx, lv.name, cw - 10, 9).forEach((ln, k) => txt(ctx, ln, x + cw / 2, y + 42 + k * 11, 9, locked ? '#8a8f9e' : '#ffffff', 'center'));
       if (locked) {
-        ctx.fillStyle = '#c0c4d0'; ctx.fillRect(x + cw / 2 - 7, y + 88, 14, 11);
-        ctx.strokeStyle = '#c0c4d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + cw / 2, y + 88, 5, Math.PI, 0); ctx.stroke();
-      } else if (i === 4) txt(ctx, 'BOSS', x + cw / 2, y + 96, 9, '#ff6a6a', 'center');
+        ctx.fillStyle = '#c0c4d0'; ctx.fillRect(x + cw / 2 - 6, y + 60, 12, 9);
+        ctx.strokeStyle = '#c0c4d0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + cw / 2, y + 60, 4, Math.PI, 0); ctx.stroke();
+      } else if (lv.boss) txt(ctx, Store.data.bosses.includes(lv.boss) ? 'BOSS ✓' : 'BOSS', x + cw / 2, y + 66, 8, '#ff6a6a', 'center');
       this.buttons.push(b);
     });
-    button(ctx, { x: VW / 2 - 50, y: 200, w: 100, h: 22, label: 'Back', action: items[5].action }, this.sel === 5);
-    if (!Store.available) txt(ctx, 'Progress cannot be saved in this browser, but you can still play.', VW / 2, 240, 8, '#ffb0b0', 'center');
+    button(ctx, { x: VW / 2 - 50, y: 222, w: 100, h: 22, label: 'Back', action: items[n].action }, this.sel === n);
+    if (!Store.available) txt(ctx, 'Progress cannot be saved in this browser, but you can still play.', VW / 2, 256, 8, '#ffb0b0', 'center');
+  },
+  drawSkins(ctx) {
+    ctx.fillStyle = 'rgba(5,10,25,0.55)'; ctx.fillRect(0, 0, VW, VH);
+    txt(ctx, 'Skins', VW / 2, 18, 18, '#ffe14a', 'center', '#7a2a00');
+    this.drawCoinCount(ctx, VW - 34, 16, Store.data.coins);
+    const n = SKINS.length, cw = 56, ch = 72, gap = 6, x0 = VW / 2 - (n * cw + (n - 1) * gap) / 2, y0 = 34;
+    SKINS.forEach((sk, i) => {
+      const x = x0 + i * (cw + gap), owned = Store.owns(sk.id), wearing = Store.data.skin === sk.id, sel = this.skinSel === i;
+      roundRect(ctx, x, y0 + 3, cw, ch, 7, 'rgba(0,0,0,0.4)');
+      roundRect(ctx, x, y0, cw, ch, 7, wearing ? '#2f62c0' : owned ? '#2a3a5a' : '#2a2a3a', sel ? '#ffe14a' : '#0e1a33');
+      if (sel) { ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 3; roundRect(ctx, x - 2, y0 - 2, cw + 4, ch + 4, 8, null, null); ctx.stroke(); }
+      ctx.imageSmoothingEnabled = false; ctx.globalAlpha = owned ? 1 : 0.75;
+      ctx.drawImage(skinPreview(sk.id), x + 2, y0 + 2, 52, 56); ctx.globalAlpha = 1;
+      if (wearing) txt(ctx, 'WEARING', x + cw / 2, y0 + 64, 7, '#ffffff', 'center');
+      else if (owned) txt(ctx, 'OWNED', x + cw / 2, y0 + 64, 7, '#bfe8ff', 'center');
+      else { ctx.save(); ctx.translate(x + 14, y0 + 64); drawCoin(ctx, 0, 0, 0); ctx.restore(); txt(ctx, String(skinCost(sk)), x + 21, y0 + 64.5, 8, Store.data.coins >= skinCost(sk) ? '#ffe14a' : '#c0a060', 'left'); }
+      this.buttons.push({ x, y: y0, w: cw, h: ch, action: () => { this.skinSel = i; } });
+    });
+    // details of the chosen skin
+    const sk = SKINS[this.skinSel], owned = Store.owns(sk.id), wearing = Store.data.skin === sk.id, cost = skinCost(sk);
+    roundRect(ctx, 30, 114, VW - 60, 104, 8, 'rgba(10,16,32,0.85)', '#5fd6ff');
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(skinPreview(sk.id), 40, 116, 78, 84);
+    txt(ctx, sk.name, 132, 128, 14, '#ffffff', 'left');
+    if (sk.power) {
+      drawPowerIcon(ctx, sk.id, 139, 147, 7, true);
+      txt(ctx, sk.power, 152, 147, 10, '#d8b8ff', 'left');
+      txt(ctx, `recharges in ${CONFIG.skins[sk.id].recharge} s`, VW - 40, 147, 8, '#bfe8ff', 'right');
+    }
+    wrapText(ctx, sk.about, VW - 180, 9).forEach((ln, k) => txt(ctx, ln, 132, 165 + k * 12, 9, '#ffffff', 'left'));
+    const label = wearing ? 'Wearing it!' : owned ? 'Wear it' : `Buy for ${cost} coins`;
+    const canBuy = owned || Store.data.coins >= cost;
+    button(ctx, { x: VW - 182, y: 192, w: 142, h: 20, label, locked: !canBuy && !owned, size: 10, action: () => this.skinAction() }, false);
+    if (this.skinMsgT > 0) txt(ctx, this.skinMsg, VW / 2, 230, 9, '#ffe14a', 'center');
+    else if (sk.power) txt(ctx, TouchUI.shown ? 'Tap POWER while playing to use it.' : 'Press L or V while playing to use it.', VW / 2, 230, 9, '#bfe8ff', 'center');
+    button(ctx, { x: VW / 2 - 50, y: 242, w: 100, h: 20, label: 'Back', action: () => this.closeSkins() }, false);
   },
   drawPause(ctx) {
     ctx.fillStyle = 'rgba(5,10,25,0.6)'; ctx.fillRect(0, 0, VW, VH);
-    txt(ctx, 'Paused', VW / 2, 60, 26, '#ffe14a', 'center', '#7a2a00');
-    this.menuItems().forEach((it, i) => button(ctx, { x: VW / 2 - 75, y: 90 + i * 28, w: 150, h: 22, label: it.label, action: it.action }, this.sel === i));
-    txt(ctx, TouchUI.shown ? 'Tap Resume to carry on' : 'Press P or Esc to carry on', VW / 2, 215, 9, '#bfe8ff', 'center');
+    txt(ctx, 'Paused', VW / 2, 48, 26, '#ffe14a', 'center', '#7a2a00');
+    this.menuItems().forEach((it, i) => button(ctx, { x: VW / 2 - 75, y: 74 + i * 26, w: 150, h: 22, label: it.label, action: it.action }, this.sel === i));
+    txt(ctx, TouchUI.shown ? 'Tap Resume to carry on' : 'Press P or Esc to carry on', VW / 2, 222, 9, '#bfe8ff', 'center');
   },
   drawComplete(ctx) {
     ctx.fillStyle = 'rgba(5,10,25,0.5)'; ctx.fillRect(0, 0, VW, VH);
-    txt(ctx, 'Level complete!', VW / 2, VH / 2 - 20, 28, '#7cf27e', 'center', '#0a3a10');
+    txt(ctx, 'Level complete!', VW / 2, VH / 2 - 24, 28, '#7cf27e', 'center', '#0a3a10');
+    if (this.levelCoins) txt(ctx, `Coins this level: +${this.levelCoins}`, VW / 2, VH / 2 + 4, 11, '#ffe14a', 'center');
     const next = LEVELS[this.levelIndex + 1];
-    if (next) txt(ctx, `Next: ${next.name}`, VW / 2, VH / 2 + 14, 12, '#ffffff', 'center');
+    if (next) txt(ctx, `Next: ${next.name}`, VW / 2, VH / 2 + 22, 12, '#ffffff', 'center');
   },
   drawVictory(ctx) {
     ctx.fillStyle = 'rgba(5,10,25,0.45)'; ctx.fillRect(0, 0, VW, VH);
     for (const k of this.confetti) { ctx.globalAlpha = Math.min(1, k.life); ctx.fillStyle = k.c; ctx.fillRect(k.x, k.y, k.s, k.firework ? k.s : k.s * 1.6); }
     ctx.globalAlpha = 1;
+    const wolf = this.victoryFor === 'fireWolf';
     const s = 1 + Math.sin(this.victoryT * 4) * 0.04;
-    ctx.save(); ctx.translate(VW / 2, 70); ctx.scale(s, s);
+    ctx.save(); ctx.translate(VW / 2, 58); ctx.scale(s, s);
     txt(ctx, 'YOU BEAT', 0, -18, 22, '#ffffff', 'center', '#7a2a00');
-    txt(ctx, 'IRON ARMOUR!', 0, 12, 36, '#ffe14a', 'center', '#7a2a00');
+    txt(ctx, wolf ? 'THE FIRE WOLF!' : 'IRON ARMOUR!', 0, 12, wolf ? 32 : 36, '#ffe14a', 'center', '#7a2a00');
     ctx.restore();
-    txt(ctx, 'John is the hero of the Storm Fortress!', VW / 2, 118, 12, '#ffffff', 'center');
-    txt(ctx, `Bugs bopped: ${this.stats.defeated}`, VW / 2, 136, 10, '#bfe8ff', 'center');
-    if (this.victoryT > 2) this.menuItems().forEach((it, i) => button(ctx, { x: VW / 2 - 70, y: 160 + i * 28, w: 140, h: 22, label: it.label, action: it.action }, this.sel === i));
+    txt(ctx, wolf ? 'John is the champion of all ten levels! The Fire Wolf is a happy puppy now.' : 'John is the hero of the Storm Fortress! Five new levels are open.', VW / 2, 100, 10, '#ffffff', 'center');
+    txt(ctx, `Bugs bopped: ${this.stats.defeated}    Coins: ${Store.data.coins}`, VW / 2, 116, 10, '#bfe8ff', 'center');
+    if (this.victoryT > 2) this.menuItems().forEach((it, i) => button(ctx, { x: VW / 2 - 70, y: 134 + i * 26, w: 140, h: 22, label: it.label, action: it.action }, this.sel === i));
   },
 };
 
@@ -2591,6 +3812,7 @@ function runTests(opts = {}) {
   const results = [];
   const ok = (name, pass, detail = '') => { results.push({ name, pass: !!pass, detail }); };
   const saved = { state: game.state, levelIndex: game.levelIndex, level: game.level, player: game.player, rng, backend: Store.backend, data: JSON.stringify(Store.data), checkpoint: game.checkpoint };
+  const mem = {}; Store.backend = () => ({ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } });   // the real save is never touched
   game.testMode = true;
   const step = (n, ctrl) => { for (let i = 0; i < n; i++) { game.script = typeof ctrl === 'function' ? ctrl(i) : Object.assign({}, ctrl || {}); game.update(STEP); } game.script = null; };
   const ground = (p) => p.onGround;
@@ -2734,6 +3956,7 @@ function runTests(opts = {}) {
     // 6. Every level can be finished (map check, from the start and from every flag).
     if (opts.reach !== false) {
       for (let i = 0; i < LEVELS.length; i++) {
+        if (opts.levels && !opts.levels.includes(i + 1)) continue;   // e.g. runTests({ levels: [6, 7] })
         const t0 = performance.now();
         const r = checkReachable(i);
         const Lc = parseLevel(i);
@@ -2745,9 +3968,8 @@ function runTests(opts = {}) {
           `map check from start: ${r.ok ? 'yes' : 'NO'}, from flags: ${fromFlags.map((x) => (x.ok ? 'yes' : 'NO')).join(', ')}; with platforms moving and rocks crumbling, from start: ${live.ok ? 'yes' : 'NO'}, from flags: ${liveFlags.map((x) => (x.ok ? 'yes' : 'NO')).join(', ')}; ${Math.round(performance.now() - t0)} ms`);
         if (i > 0) {
           const orig = LEVELS[i].map;
-          LEVELS[i].map = orig.map((row) => row.replace(/[MVC-]/g, ' '));
-          const fly = checkReachable(i);
-          LEVELS[i].map = orig;
+          LEVELS[i].map = orig.map((row) => row.replace(/[MVCT-]/g, ' '));   // no ledges, platforms, crumbling rocks or springs
+          let fly; try { fly = checkReachable(i, null, opts.flyLimit || 300000); } finally { LEVELS[i].map = orig; }
           ok(`Level ${i + 1} cannot be flown through without its ledges and platforms`, !fly.ok, fly.ok ? 'it can be flown' : 'landing spots are needed');
         }
       }
@@ -2757,7 +3979,173 @@ function runTests(opts = {}) {
     if (opts.bot !== false) {
       const out = bossBot(opts.botSeed || 7);
       ok('Iron Armour can be beaten (computer player, real damage)', out.won, `won=${out.won} in ${out.seconds.toFixed(0)} s, John lost ${out.losses} time(s), boss hits taken ${out.bossHits}`);
+      ok('Beating Iron Armour triggers the victory celebration', game.state === 'victory' && game.victoryFor === 'ironArmour');
     }
+
+    // 7b. The Fire Wolf: 20% stronger than Iron Armour, and just as fair.
+    rng = seeded(4242);
+    game.startLevel(9); game.banner = 0; p = game.player;
+    const L10 = game.level, wolf = L10.boss, wFloor = wolf.floorY;
+    ok('Level 10 ends with the Fire Wolf', wolf instanceof FireWolf && wolf.name === 'FIRE WOLF');
+    ok('The Fire Wolf has 20% more health than Iron Armour', wolf.maxHp === Math.round(CONFIG.boss.health * 1.2) && wolf.hp === wolf.maxHp, `${wolf.maxHp} vs ${CONFIG.boss.health}`);
+    ok('Fire Wolf attacks hit 20% harder than Iron Armour\'s', wolf.damage === Math.round(CONFIG.bossDamage * 1.2), `${wolf.damage} vs ${CONFIG.bossDamage}`);
+    p.x = wolf.triggerX + 10; p.y = wFloor - p.h; p.vy = 0; step(1);
+    ok('Walking into the den wakes the Fire Wolf and shuts the gate', wolf.state === 'intro' && L10.grid[L10.gateRows[0]][L10.gate.x] === '=', wolf.state);
+    const wolfHit = (setup) => {
+      p.inv = 0; p.hp = 100; p.dead = false; p.vx = 0; p.vy = 0;
+      p.x = wolf.leftX + 120; p.y = wFloor - p.h;
+      game.bossShots = []; wolf.state = 'idle'; wolf.t = 5; wolf.x = wolf.leftX + 300; wolf.y = wFloor - wolf.h;
+      setup();
+      step(1);
+      const lost = 100 - p.hp; game.bossShots = []; wolf.state = 'idle'; wolf.t = 5; wolf.x = wolf.leftX + 300; wolf.y = wFloor - wolf.h;
+      return lost;
+    };
+    const losses = {
+      'Flame Dash': wolfHit(() => { wolf.state = 'attack'; wolf.attack = 'dash'; wolf.t = 5; wolf.face = -1; wolf.x = p.x - 20; }),
+      'pounce fire wave': wolfHit(() => game.bossShots.push(new FireWave(p.cx, wFloor, 1, 0, wolf))),
+      'meteor': wolfHit(() => game.bossShots.push(new WolfMeteor(p.cx, wFloor, 0.001))),
+      'ember pup': wolfHit(() => game.bossShots.push(new EmberPup(p.cx, wFloor, 1, 0, 0, wolf))),
+      'Sky Spray fireball': wolfHit(() => game.bossShots.push(new WolfFire(p.cx, p.y + 10, 0, 0))),
+    };
+    ok('Every Fire Wolf attack takes 12 health', Object.values(losses).every((v) => v === 12), Object.entries(losses).map(([k, v]) => `${k} ${v}`).join(', '));
+    // Sky Spray, only when John flies too high
+    const flyHigh = () => { p.x = wolf.cx - 80; p.y = wFloor - p.h - 6 * T; p.vy = 0; p.vx = 0; };
+    p.inv = 5; wolf.state = 'idle'; wolf.t = 5; wolf.sprayCd = 0; flyHigh(); step(1);
+    ok('Flying above the red arrows makes him wind up a Sky Spray', wolf.state === 'sprayWarn', wolf.state);
+    let sf = 0; while (wolf.state === 'sprayWarn' && sf < 200) { flyHigh(); step(1); sf++; }
+    ok('Sky Spray warns for at least 0.7 seconds', sf / 60 >= 0.7 - 1e-9, `${(sf / 60).toFixed(2)} s`);
+    ok('Sky Spray spits 3 fireballs, then he is out of breath (can be punched)', game.bossShots.filter((b) => b instanceof WolfFire).length === CONFIG.fireWolf.sprayShots && wolf.state === 'tired' && wolf.vulnerableRest());
+    ok('Sky Spray cooldown is at least 5 seconds', wolf.sprayCd >= 5 - 1e-9, `${wolf.sprayCd.toFixed(2)} s`);
+    game.bossShots = []; wolf.state = 'idle'; wolf.t = 99; flyHigh(); step(1);
+    ok('No second Sky Spray while the cooldown runs', wolf.state === 'idle');
+    { const h = wolf.hp; wolf.state = 'warn'; wolf.attack = 'dash'; wolf.hurt(CONFIG.punchDamage, 'punch'); const blocked = wolf.hp === h;
+      wolf.hurt(CONFIG.fireballDamage, 'fire'); const fired = wolf.hp === h - 25; wolf.state = 'recover'; wolf.hurt(CONFIG.punchDamage, 'punch'); const open = wolf.hp === h - 30; wolf.hp = h; wolf.state = 'idle';
+      ok('Punches bounce off while he attacks, land while he rests; fireballs always hurt', blocked && fired && open); }
+    // a long fight: every attack is used, warned and followed by a rest
+    wolf.reset(); p.x = wolf.triggerX + 10; p.y = wFloor - p.h; p.vy = 0; step(1); wolf.stats = { sprays: 0, warnings: [], rests: [], attacks: [] };
+    let meteorOk = true;
+    for (let i = 0; i < 60 * 50; i++) {
+      p.inv = 5; p.hp = 100; p.dead = false; p.x = wolf.leftX + 40; p.y = wFloor - p.h; p.vy = 0;
+      if (i === 60 * 25) wolf.hp = 80;
+      const before = wolf.state; step(1);
+      if (before !== 'warn' && wolf.state === 'warn' && wolf.attack === 'meteor') {
+        const xs = wolf.targets.slice().sort((a, b) => a - b);
+        // (he may nudge John aside in the same moment, so "at John" allows a little room)
+        if (!(xs.some((x) => Math.abs(x - (wolf.leftX + 45)) < 24) && xs.every((x, k) => k === 0 || x - xs[k - 1] > 56))) meteorOk = false;
+      }
+    }
+    const ws = wolf.stats;
+    ok('The Fire Wolf uses all his attacks: Flame Dash, Pounce, Meteor Howl and Ember Pups', ['dash', 'pounce', 'meteor', 'pups'].every((a) => ws.attacks.includes(a)), ws.attacks.join(' '));
+    ok('Every Fire Wolf attack warns for at least 0.7 seconds (also when angry)', ws.warnings.length >= 8 && Math.min(...ws.warnings) >= 0.7 - 1e-9, `${ws.warnings.length} warnings, shortest ${Math.min(...ws.warnings).toFixed(2)} s`);
+    ok('Every Fire Wolf attack is followed by a rest when he can be punched', ws.rests.length >= ws.warnings.length - 1 && Math.min(...ws.rests) > 0.5, `${ws.rests.length} rests, shortest ${Math.min(...ws.rests).toFixed(2)} s`);
+    ok('Meteor Howl always aims one circle at John and leaves room between the others', meteorOk);
+    ok('Below half health the Fire Wolf gets only slightly faster', wolf.angry() && wolf.speed() === CONFIG.fireWolf.angrySpeed && CONFIG.fireWolf.angrySpeed <= 1.3);
+    wolf.hp = 40; p.inv = 0; p.hp = 5; p.hurt(12, null);
+    step(Math.ceil(CONFIG.respawnDelay * 60) + 2);
+    ok('If John loses, the Fire Wolf goes back to full health and the gate opens', wolf.hp === wolf.maxHp && wolf.state === 'sleep' && L10.grid[L10.gateRows[0]][L10.gate.x] === ' ', `hp=${wolf.hp}`);
+    ok('A red flag waits just outside the Fire Wolf\'s den', L10.flags.some((fl) => fl.tx * T < wolf.leftX && wolf.leftX - fl.tx * T < 10 * T));
+    if (opts.bot !== false) {
+      const wb = wolfBot(opts.botSeed || 7);
+      ok('The Fire Wolf can be beaten (computer player, real damage)', wb.won, `won=${wb.won} in ${wb.seconds.toFixed(0)} s, John lost ${wb.losses} time(s), wolf hits taken ${wb.bossHits}, attacks seen: ${wb.attacks}`);
+      ok('Beating the Fire Wolf triggers the victory celebration', game.state === 'victory' && game.victoryFor === 'fireWolf' && Store.data.bosses.includes('fireWolf'));
+    }
+
+    // 7c. Coins: every defeated enemy gives coins; they are saved straight away.
+    game.startLevel(0); game.banner = 0; p = game.player; step(30);
+    const kinds = [[AlienWasp, 'wasp'], [HornedBeetle, 'beetle'], [StingerWasp, 'stinger'], [HornedHopper, 'hopper'], [ArmouredBeetle, 'armoured'], [HornedRoller, 'roller'], [DivingHornet, 'hornet']];
+    const got = kinds.map(([K, kind]) => { const before = Store.data.coins; const e = new K(2, 5); game.level.enemies.push(e); e.hurt(999, 0); return [kind, Store.data.coins - before]; });
+    ok('Defeating an enemy gives coins (tougher ones give more)', got.every(([k, n]) => n === CONFIG.coins[k] && n > 0), got.map(([k, n]) => `${k} ${n}`).join(', '));
+    ok('Coins are saved the moment they drop', JSON.parse(mem[Store.key]).coins === Store.data.coins);
+    let cf = 0; while (game.coins.length && cf < 300) { step(1); cf++; }
+    ok('Coins fly to John and the counter catches up', game.coins.length === 0 && game.coinsShown() === Store.data.coins, `${(cf / 60).toFixed(1)} s`);
+    { game.startLevel(4); const b5 = game.level.boss; b5.wake(); b5.enter('idle', 5); b5.hp = 5; const c0 = Store.data.coins; b5.hurt(25, 'fire');
+      game.startLevel(9); const b10 = game.level.boss; b10.wake(); b10.enter('idle', 5); b10.hp = 5; const c1 = Store.data.coins; b10.hurt(25, 'fire');
+      ok('Bosses drop a big pile of coins', c1 - c0 === CONFIG.coins.ironArmour && Store.data.coins - c1 === CONFIG.coins.fireWolf, `Iron Armour ${c1 - c0}, Fire Wolf ${Store.data.coins - c1}`); }
+
+    // 7d. Skins: bought with coins, more powerful = more expensive, each with its own power.
+    const costs = SKINS.map(skinCost), powers = SKINS.slice(1).map((s) => s.power);
+    ok('There are 7 skins and each one costs more than the one before', SKINS.length === 7 && costs.every((c, i) => i === 0 || c > costs[i - 1]), costs.join(' < '));
+    ok('Every bought skin has its own power, and none of them is a fireball', new Set(powers).size === powers.length && powers.every((x) => x && !/fire/i.test(x)), powers.join(', '));
+    Store.data.owned = ['john']; Store.data.skin = 'john'; Store.data.coins = 10;
+    ok('A skin cannot be bought without enough coins', !Store.buy('speedy') && Store.data.coins === 10 && !Store.owns('speedy'));
+    Store.data.coins = 1000;
+    ok('Buying a skin takes its coins and puts it on', Store.buy('speedy') && Store.data.coins === 1000 - CONFIG.skins.speedy.cost && Store.data.skin === 'speedy' && Store.owns('speedy'));
+    ok('A skin can only be bought once', !Store.buy('speedy') && Store.data.coins === 1000 - CONFIG.skins.speedy.cost);
+    ok('Owned skins can be worn; others cannot', Store.wear('john') && Store.data.skin === 'john' && !Store.wear('ninja') && Store.data.skin === 'john');
+    Store.data.owned = SKINS.map((s) => s.id);
+    const withSkin = (id) => { Store.data.skin = id; game.startLevel(0); game.banner = 0; game.level.enemies = []; const q = game.player; step(40); return q; };
+    const rowOf = (q) => Math.floor((q.y + q.h) / T) - 1;   // the map row John stands in
+    // Super Speed
+    p = withSkin('john'); step(40, { dir: 1 }); const normal = p.vx;
+    p = withSkin('speedy'); step(1, { powerPressed: true }); step(40, { dir: 1 }); const fast = p.vx;
+    ok('Speedy John: Super Speed runs 50% faster', Math.abs(fast - normal * 1.5) < 1, `${Math.round(normal)} -> ${Math.round(fast)}`);
+    let rf = 0; while (p.powerCd > 0 && rf < 60 * 40) { step(1); rf++; }
+    ok('Powers recharge once they finish (Super Speed: 6 s on, then 14 s)', Math.abs((rf + 40) / 60 - (CONFIG.skins.speedy.time + CONFIG.skins.speedy.recharge)) < 0.05, `${((rf + 40) / 60).toFixed(2)} s`);
+    // Shadow Dash
+    p = withSkin('ninja'); { const x0 = p.x, hp0 = p.hp; const w = new AlienWasp(0, 0); game.level.enemies.push(w); w.update = () => { w.x = p.x; w.y = p.y; }; p.inv = 0; step(1, { powerPressed: true }); step(10);
+      ok('Ninja John: Shadow Dash zips forward and nothing can hurt him while dashing', p.x - x0 > 3 * T && p.hp === hp0, `moved ${Math.round(p.x - x0)} px, hp ${hp0} -> ${p.hp}`); w.dead = true; }
+    // Ice Blast
+    p = withSkin('frost'); { const b = new HornedBeetle(Math.floor(p.cx / T) + 3, rowOf(p)); game.level.enemies.push(b); step(1, { powerPressed: true }); const bx = b.x; b.x = p.x; b.y = p.y; p.inv = 0; const hp0 = p.hp; step(20);
+      ok('Frost John: Ice Blast freezes nearby enemies (they stop and cannot hurt)', b.frozen > 0 && p.hp === hp0 && b.x === p.x, `frozen ${b.frozen.toFixed(1)} s, hp ${p.hp}`); b.dead = true; }
+    // Shield Bubble
+    p = withSkin('knight'); { step(1, { powerPressed: true }); const w = new AlienWasp(0, 0); game.level.enemies.push(w); w.update = () => { w.x = p.x; w.y = p.y; }; p.inv = 0; const hp0 = p.hp;
+      let g = 0, safeAll = true; while (p.powerOn('knight') && g < 600) { step(1); g++; if (p.hp !== hp0) safeAll = false; }
+      ok('Knight John: Shield Bubble blocks all damage for 5 seconds', safeAll && Math.abs((g + 1) / 60 - CONFIG.skins.knight.time) < 0.05, `${((g + 1) / 60).toFixed(2)} s`);
+      p.inv = 0; step(1);
+      ok('...and wears off afterwards', p.hp === hp0 - 2, `hp ${p.hp}`); w.dead = true; }
+    // Thunder Strike
+    p = withSkin('thunder'); { const near = new ArmouredBeetle(Math.floor(p.cx / T) + 6, rowOf(p)), far = new ArmouredBeetle(Math.floor(p.cx / T) + 60, rowOf(p)); game.level.enemies.push(near, far); step(1);
+      step(1, { powerPressed: true });
+      ok('Thunder John: Thunder Strike hits every enemy on screen (20 damage), not ones far away', near.hp === near.maxHp - 20 && far.hp === far.maxHp, `near ${near.hp}/${near.maxHp}, far ${far.hp}/${far.maxHp}`); near.dead = far.dead = true; }
+    // Star Power
+    p = withSkin('golden'); { const b = new ArmouredBeetle(0, 0); game.level.enemies.push(b); b.update = () => { b.x = p.x; b.y = p.y + p.h - b.h; }; step(1, { powerPressed: true }); p.inv = 0; const hp0 = p.hp; step(2);
+      ok('Golden John: Star Power defeats enemies he touches and nothing hurts him', b.dead && p.hp === hp0); }
+    // Ice Blast against the Fire Wolf: double damage
+    Store.data.skin = 'frost'; game.startLevel(9); p = game.player; { const w = game.level.boss; w.wake(); w.enter('idle', 5); p.x = w.x - 20; p.y = w.floorY - p.h; const h = w.hp; step(1, { powerPressed: true });
+      ok('Ice Blast does double damage to the Fire Wolf', h - w.hp === CONFIG.skins.frost.bossDamage * 2, `${h} -> ${w.hp}`); }
+    Store.data.skin = 'john'; Store.data.owned = ['john'];
+
+    // 7e. New ground in levels 6-10.
+    game.startLevel(0); game.banner = 0; p = game.player; step(40);
+    const stopDist = (L, tx, ty) => { L.enemies = []; p.x = tx * T + 3; p.y = ty * T - p.h; p.vy = 0; p.vx = 0; step(5); step(50, { dir: 1 }); const x0 = p.x; let f = 0; while (Math.abs(p.vx) > 1 && f < 300) { step(1); f++; } return p.x - x0; };
+    const grass = stopDist(game.level, 4, 12);
+    game.startLevel(5); game.banner = 0; p = game.player; step(20);
+    const ice = stopDist(game.level, 27, 13);
+    ok('Ice is slippery: John slides much further before stopping', ice > grass * 3, `grass ${Math.round(grass)} px, ice ${Math.round(ice)} px`);
+    game.startLevel(6); game.banner = 0; p = game.player;
+    { const sx = LEVELS[6].map.findIndex((row) => row.includes('T')); const tx = LEVELS[6].map[sx].indexOf('T'); p.x = tx * T + 3; p.y = sx * T - p.h - 4; p.vy = 0; p.vx = 0; let top = p.y; step(1); for (let i = 0; i < 60; i++) { step(1); top = Math.min(top, p.y); }
+      ok('Springs throw John much higher than a jump', (sx * T - p.h) - top > 90, `${Math.round(sx * T - p.h - top)} px up (a jump is about 42)`); }
+    game.startLevel(8); game.banner = 0; p = game.player;
+    { const row = LEVELS[8].map[13], tx = row.indexOf('>'); p.x = (tx + 2) * T; p.y = 13 * T - p.h; p.vy = 0; p.vx = 0; step(2); const x0 = p.x; step(30);
+      ok('Conveyor belts carry John along', Math.abs((p.x - x0) - CONFIG.conveyorSpeed * 0.5) < 3, `${(p.x - x0).toFixed(1)} px in 0.5 s`); }
+    { const cr = game.level.traps.find((t) => t instanceof Crusher); p.x = cr.x + 7; p.y = cr.floorY - p.h; p.vy = 0; p.inv = 0; p.hp = 100; cr.state = 'down'; cr.st = 1; cr.y = cr.floorY - cr.h; cr.update = () => {}; step(1);
+      ok('A crusher takes 2 health', p.hp === 98, `hp ${p.hp}`); }
+    ok('Horned rollers and diving hornets take 2 health', new HornedRoller(0, 0).damage === 2 && new DivingHornet(0, 0).damage === 2);
+
+    // 7f. Saves from the five-level game open level 6; beating Iron Armour opens it too.
+    mem[Store.key] = JSON.stringify({ unlocked: 5, muted: false, beaten: true }); Store.load();
+    ok('An old save that beat Iron Armour opens level 6', Store.data.unlocked === 6 && Store.data.bosses.includes('ironArmour') && Store.data.coins === 0 && Store.data.skin === 'john');
+    mem[Store.key] = JSON.stringify({ unlocked: 5, coins: 42, owned: ['john', 'ninja', 'nonsense'], skin: 'ninja' }); Store.load();
+    ok('Coins and skins are loaded from the save (unknown skins are ignored)', Store.data.coins === 42 && Store.data.owned.join() === 'john,ninja' && Store.data.skin === 'ninja' && Store.data.unlocked === 5);
+    game.startLevel(4); game.victory(game.level.boss);
+    ok('Beating Iron Armour opens level 6 and offers it next', Store.data.unlocked >= 6 && game.menuItems()[0].label === 'Next: Level 6');
+    game.menuItems()[0].action();
+    ok('...and "Next: Level 6" starts Frozen Peaks', game.state === 'playing' && game.levelIndex === 5);
+
+    // 7g. Every level, skin and screen can be drawn without errors.
+    { const errs = [], paint = (what) => { try { game.render(view, vctx, ctx, S, OX, OY); } catch (e) { errs.push(`${what}: ${e.message}`); } };
+      for (let i = 0; i < LEVELS.length; i++) {
+        game.startLevel(i); const L = game.level;
+        for (let k = 0; k <= 4; k++) { game.player.x = (L.w * T - 40) * k / 4; game.player.y = 40; game.update(STEP); paint(`level ${i + 1} at ${k * 25}%`); }
+        if (L.boss) { L.boss.wake(); for (let f = 0; f < 600; f++) { game.player.inv = 5; game.player.hp = 100; game.player.x = L.boss.leftX + 30; game.player.y = L.boss.floorY - 22; game.update(STEP); if (f % 30 === 0) paint(`level ${i + 1} boss`); } }
+      }
+      Store.data.owned = SKINS.map((s) => s.id);
+      for (const sk of SKINS) { Store.data.skin = sk.id; game.startLevel(0); game.banner = 0; game.update(STEP); paint(`skin ${sk.id}`); game.player.usePower && game.player.usePower(); for (let f = 0; f < 10; f++) game.update(STEP); paint(`skin ${sk.id} power`); }
+      Store.data.skin = 'john'; Store.data.owned = ['john'];
+      for (const st of ['title', 'select', 'paused', 'complete']) { game.state = st; paint(st); }
+      game.openSkins(); for (let k = 0; k < SKINS.length; k++) { game.skinSel = k; paint('skins ' + k); }
+      game.startLevel(9); game.victory(game.level.boss); for (let f = 0; f < 30; f++) { game.update(STEP); } paint('victory');
+      ok('Every level, skin, power and screen draws without errors', errs.length === 0, errs.slice(0, 3).join('; ')); }
 
     // 8. Saving survives blocked storage.
     Store.backend = () => { throw new Error('blocked'); };
@@ -2771,7 +4159,7 @@ function runTests(opts = {}) {
     game.script = null; game.testMode = false;
     game.state = 'title'; game.sel = 0; game.level = null; game.player = null;
     game.particles = []; game.texts = []; game.projectiles = []; game.enemyShots = []; game.bossShots = [];
-    game.stats = { deaths: [], damageTaken: [], defeated: 0 };
+    game.stats = newStats();
   }
   const failed = results.filter((r) => !r.pass);
   console.log(`OBBY tests: ${results.length - failed.length}/${results.length} passed`);
@@ -2817,10 +4205,10 @@ function runTouchTests() {
   const touchKeys = () => [...Keys.down].filter((k) => k.startsWith('Touch'));
   // rectangles in screen points, for "is anything covered?" checks
   const rectOfButton = (b) => ({ x: b.cx - b.r, y: b.cy - b.r, w: b.r * 2, h: b.r * 2 });
-  const controlRects = () => [TouchUI.pad, ...TouchUI.buttons.map(rectOfButton)];
+  const controlRects = () => [TouchUI.pad, ...TouchUI.live().map(rectOfButton)];
   const gameRect = (x, y, w, h) => { const a = pt(x, y), b = pt(x + w, y + h); return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }; };
   const hitsRound = (r, b) => { const nx = clamp(b.cx, r.x, r.x + r.w), ny = clamp(b.cy, r.y, r.y + r.h); return Math.hypot(nx - b.cx, ny - b.cy) < b.r; };
-  const coversRect = (r) => (TouchUI.pad && overlap(r, TouchUI.pad)) || TouchUI.buttons.some((b) => hitsRound(r, b));
+  const coversRect = (r) => (TouchUI.pad && overlap(r, TouchUI.pad)) || TouchUI.live().some((b) => hitsRound(r, b));
   try {
     // ---- 1. Starting on a touch screen ----
     TouchUI.device = false; TouchUI.shown = false; letGoOfEverything(); resize();
@@ -2833,7 +4221,9 @@ function runTouchTests() {
     ok('Picture moves up to make room for the buttons on a touch screen', OY <= firstOY, `top ${firstOY} -> ${OY}`);
     game.startLevel(0); game.banner = 0; let p = game.player; tick(40);
 
-    // ---- 2. Layout on every iPad size, at Retina resolution ----
+    // ---- 2. Layout on every iPad size, at Retina resolution (wearing a skin, so the POWER button shows too) ----
+    Store.data.owned = SKINS.map((s) => s.id); Store.data.skin = 'thunder'; game.startLevel(0); game.banner = 0; p = game.player; tick(5);
+    ok('A skin with a power adds the POWER button', TouchUI.live().some((b) => b.name === 'power'));
     const ipads = [['iPad mini', 1133, 744], ['iPad 9th gen', 1080, 810], ['iPad 4:3 (old)', 1024, 768], ['iPad 10th / Air 11', 1180, 820], ['iPad Pro 11', 1194, 834], ['iPad Air 13 / Pro 12.9', 1366, 1024], ['iPad Pro 13 (M4)', 1376, 1032]];
     setDpr(2);
     safeEl.style.padding = '24px 0px 20px 0px';   // status bar and home bar of a Home Screen app
@@ -2847,7 +4237,9 @@ function runTouchTests() {
       // buttons on the screen and above the home bar
       for (const r of controlRects()) if (r.x < 0 || r.y < 24 || r.x + r.w > w || r.y + r.h > h - 20 + 0.01) inside = false;
       // clear of the health bar panel and the pause button
-      if (coversRect(gameRect(5, 5, 136, 50)) || coversRect(gameRect(VW - 50, 6, 44, 20))) allClearHud = false;
+      if (coversRect(gameRect(5, 5, 136, 64)) || coversRect(gameRect(VW - 50, 6, 44, 34))) allClearHud = false;   // health panel with POWER meter; pause button and coins
+      { const bs = TouchUI.live(); for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) if (Math.hypot(bs[i].cx - bs[j].cx, bs[i].cy - bs[j].cy) < bs[i].r + bs[j].r) inside = false;
+        if (bs.some((b) => b.cx - b.r < TouchUI.pad.x + TouchUI.pad.w)) inside = false; }
       if (coversRect(gameRect(VW / 2 - 116, VH - 40, 232, 32))) bossBarClear = false;
       if (btn('jump').r * 2 < Math.max(btn('punch').r, btn('fire').r) * 2 || btn('punch').r * 2 < 70 || TouchUI.pad.size < 70) bigEnough = false;
       // John: everywhere he can stand in every level, with the camera following him
@@ -2866,11 +4258,18 @@ function runTouchTests() {
     }
     ok('Fits every iPad in landscape inside the safe area, without stretching', allFit, sizeNotes.join('; '));
     ok('Sharp on Retina: whole-number pixel scale at 2x', allSharp);
-    ok('Buttons stay on screen and above the home bar', inside);
-    ok('Buttons are clear of the health bar and pause button', allClearHud);
+    ok('Buttons stay on screen, above the home bar, and never overlap each other or the arrows', inside);
+    ok('Buttons are clear of the health bar, POWER meter, pause button and coins', allClearHud);
     ok('Buttons are clear of the boss health bar', bossBarClear);
     ok('Jump is the largest button; all are thumb-sized (70 pt or more)', bigEnough, `jump ${btn('jump').r * 2}, punch ${btn('punch').r * 2}, arrows ${TouchUI.pad.size} pt`);
     ok('Buttons never cover John anywhere he can stand, on any level', johnClear);
+    // the POWER button
+    { p.powerCd = 0; game.level.enemies = []; const e = new ArmouredBeetle(Math.floor(p.cx / T) + 6, Math.floor((p.y + p.h) / T) - 1); game.level.enemies.push(e);
+      const R2 = press('right'), PW = press('power'); tick(1); up(PW);
+      ok('Tapping POWER uses the skin\'s power while running', e.hp === e.maxHp - CONFIG.skins.thunder.damage && p.powerCd > 0 && p.vx > 0, `beetle ${e.hp}/${e.maxHp}`);
+      up(R2); tick(5); e.dead = true; }
+    Store.data.skin = 'john'; game.startLevel(0); game.banner = 0; p = game.player; tick(5);
+    ok('Plain John has no POWER button (and tapping there does nothing)', !TouchUI.live().some((b) => b.name === 'power') && TouchUI.hit(TouchUI.buttons[3].cx, TouchUI.buttons[3].cy) === null);
     safeEl.style.padding = ''; if (dprDesc) Object.defineProperty(window, 'devicePixelRatio', dprDesc); else delete window.devicePixelRatio;
     resize(1180, 820);
 
@@ -3029,7 +4428,7 @@ function bossBot(seed) {
   const L = game.level, boss = L.boss, p = game.player;
   const flag = L.flags[L.flags.length - 1];
   flag.active = true; game.checkpoint = flag.respawnPoint(); game.respawn();
-  game.stats = { deaths: [], damageTaken: [], defeated: 0 };
+  game.stats = newStats();
   let frames = 0, jumpCool = 0;
   const maxFrames = 60 * 60 * 6;
   while (game.state === 'playing' && frames < maxFrames) {
@@ -3058,7 +4457,55 @@ function bossBot(seed) {
   return { won: game.state === 'victory', seconds: frames / 60, losses: game.stats.deaths.length, bossHits: game.stats.damageTaken.filter((d) => d >= 10).length };
 }
 
-window.OBBY = { game, CONFIG, LEVELS, drawIcon, TouchUI, Screen, advance, resize, runTests, runTouchTests, checkReachable, checkReachableLive, bossBot, parseLevel };
+// A simple computer player that fights the Fire Wolf from the flag before his den.
+// It watches his warnings like a player would: jumps his dash, steps off the red marks,
+// jumps the fire waves and pups, stays low, and punches him while he rests.
+function wolfBot(seed) {
+  rng = seeded(seed);
+  game.startLevel(9); game.banner = 0;
+  const L = game.level, w = L.boss, p = game.player;
+  const flag = L.flags[L.flags.length - 1];
+  flag.active = true; game.checkpoint = flag.respawnPoint(); game.respawn();
+  game.stats = newStats();
+  const lo = w.leftX + 8, hi = w.rightX - 18;
+  // the nearest place at least `gap` px away from every danger spot
+  const safeFrom = (xs, gap) => {
+    let best = p.x, bd = Infinity;
+    for (let x = lo; x <= hi; x += 4) { const c = x + p.w / 2; if (xs.every((d) => Math.abs(c - d) > gap) && Math.abs(x - p.x) < bd) { bd = Math.abs(x - p.x); best = x; } }
+    return best;
+  };
+  let frames = 0, jumpCool = 0;
+  const maxFrames = 60 * 60 * 8;
+  while (game.state === 'playing' && frames < maxFrames) {
+    const c = { dir: 0, jumpPressed: false, jumpHeld: true, punchPressed: false, firePressed: false };
+    if (!p.dead) {
+      const s = w.state, side = p.cx < w.cx ? -1 : 1;
+      const near = side < 0 ? w.box.x - p.w - 1 : w.box.x + w.box.w + 1;
+      let goal = near;
+      if (s === 'sleep') goal = w.triggerX + 40;
+      if (s === 'warn' && w.attack === 'pounce') goal = safeFrom([w.target.x], 70);
+      if ((s === 'warn' || s === 'attack') && w.attack === 'meteor') goal = safeFrom(s === 'warn' ? w.targets : game.bossShots.filter((b) => b instanceof WolfMeteor).map((b) => b.x), 24);
+      const falling = game.bossShots.filter((b) => b instanceof WolfFire);
+      if (falling.length) goal = safeFrom(falling.map((b) => b.x + b.vx * 0.3), 20);
+      const dx = goal - p.x;
+      c.dir = Math.abs(dx) < 3 ? 0 : Math.sign(dx);
+      if (w.hittable() && w.vulnerableRest() && Math.abs(p.x - near) < 6) { c.dir = -side; c.punchPressed = true; }
+      if (w.hittable() && p.fireCd <= 0 && Math.sign(w.cx - p.cx) === p.face && Math.abs(w.cx - p.cx) < 300) c.firePressed = true;
+      if (jumpCool > 0) jumpCool--;
+      // jump over the dash (a second jump at the top keeps him high enough)
+      const dashSoon = s === 'warn' && w.attack === 'dash' && w.t < 0.12;
+      const dashing = s === 'attack' && w.attack === 'dash' && Math.sign(p.cx - w.cx) === w.face && Math.abs(p.cx - w.cx) < 110;
+      const runner = game.bossShots.find((b) => (b instanceof FireWave || (b instanceof EmberPup && b.delay <= 0)) && Math.abs(b.x - p.cx) < 34 && Math.sign(p.cx - b.x) === b.dir);
+      if ((dashSoon || dashing || runner) && p.onGround && jumpCool === 0) { c.jumpPressed = true; jumpCool = 8; }
+      else if ((dashSoon || dashing) && !p.onGround && p.vy > -40 && p.jumps > 7 && jumpCool === 0) { c.jumpPressed = true; jumpCool = 8; }
+    }
+    game.script = c; game.update(STEP); frames++;
+  }
+  game.script = null;
+  return { won: game.state === 'victory', seconds: frames / 60, losses: game.stats.deaths.length, bossHits: game.stats.damageTaken.filter((d) => d >= 12).length, attacks: [...new Set(w.stats.attacks)].join(' ') };
+}
+
+window.OBBY = { game, CONFIG, LEVELS, SKINS, Store, drawIcon, TouchUI, Screen, advance, resize, runTests, runTouchTests, checkReachable, checkReachableLive, bossBot, wolfBot, parseLevel };
 </script>
 </body>
 </html>
